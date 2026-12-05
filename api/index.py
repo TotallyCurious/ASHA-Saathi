@@ -21,6 +21,7 @@ def health():
         "has_api_key": bool(key),
         "key_prefix": f"{key[:6]}..." if len(key) >= 6 else "MISSING",
         "auth_mode": "ephemeral_token_http",
+        "model": "gemini-3.8-live",
     }
 
 @app.post("/api/token")
@@ -33,19 +34,19 @@ def create_ephemeral_token():
         )
 
     try:
-        client = genai.Client(api_key=api_key, http_options={"api_version": "v1alpha"})
+        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
         now = datetime.datetime.now(datetime.timezone.utc)
         token = client.auth_tokens.create(
             config={
                 "uses": 1,
                 "expire_time": now + datetime.timedelta(minutes=30),
                 "new_session_expire_time": now + datetime.timedelta(minutes=2),
-                "http_options": {"api_version": "v1alpha"},
+                "http_options": {"api_version": "v1beta"},
             }
         )
         return {
             "token": token.name,
-            "model": "gemini-2.5-flash-native-audio-preview-12-2025",
+            "model": "gemini-3.8-live",
         }
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}")
