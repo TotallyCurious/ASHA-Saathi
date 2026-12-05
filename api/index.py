@@ -34,14 +34,14 @@ def create_ephemeral_token():
         )
 
     try:
-        client = genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+        client = genai.Client(api_key=api_key, http_options={"api_version": "v1alpha"})
         now = datetime.datetime.now(datetime.timezone.utc)
         token = client.auth_tokens.create(
             config={
                 "uses": 1,
                 "expire_time": now + datetime.timedelta(minutes=30),
                 "new_session_expire_time": now + datetime.timedelta(minutes=2),
-                "http_options": {"api_version": "v1beta"},
+                "http_options": {"api_version": "v1alpha"},
             }
         )
         return {
