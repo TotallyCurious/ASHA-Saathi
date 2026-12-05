@@ -1,0 +1,2250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASHA Saathi — Functional Prototype</title>
+
+  <!-- Typography: Inter (UI) & JetBrains Mono (Telemetry & Code) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#F8FAFC',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* =========================================================================
+       ASHA Saathi — Daylight Editorial Design System & Android Hardware Frame
+       ========================================================================= */
+    :root {
+      --canvas: #F8FAFC;
+      --orb-color: #0D9488;
+      --orb-glow: rgba(13, 148, 136, 0.22);
+      --orb-halo: rgba(13, 148, 136, 0.14);
+    }
+
+    html,
+    body {
+      background-color: var(--canvas);
+      color: #0F172A;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    :where(button, input, select, [tabindex]):focus-visible {
+      outline: 2px solid #0F172A;
+      outline-offset: 2px;
+    }
+
+    /* Pixel-Inspired Dark Titanium Android Hardware Frame */
+    .android-chassis {
+      background: linear-gradient(155deg, #27272A 0%, #18181B 50%, #09090B 100%);
+      box-shadow:
+        0 28px 60px -18px rgba(15, 23, 42, 0.24),
+        0 10px 24px -8px rgba(15, 23, 42, 0.12),
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.14),
+        inset 0 0 0 3px rgba(0, 0, 0, 0.45);
+    }
+
+    .android-side-btn {
+      background: linear-gradient(180deg, #3F3F46 0%, #27272A 50%, #18181B 100%);
+      box-shadow: 1px 0 2px rgba(0, 0, 0, 0.25);
+    }
+
+    .android-screen {
+      background: #FFFFFF;
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+    }
+
+    /* Reactive 84px Voice Orb */
+    .voice-orb {
+      width: 84px;
+      height: 84px;
+      background:
+        radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.32), transparent 56%),
+        var(--orb-color);
+      box-shadow:
+        0 14px 30px -8px var(--orb-glow),
+        0 0 0 7px var(--orb-halo);
+      transition: background-color 220ms ease, box-shadow 220ms ease, transform 160ms ease;
+    }
+
+    .voice-orb:hover { transform: scale(1.03); }
+    .voice-orb:active { transform: scale(0.97); }
+
+    .orb-halo {
+      border: 1.5px solid var(--orb-color);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* 5-Bar Live WebAudio Amplitude Waveform */
+    .wave-bar {
+      width: 4.5px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      height: 10px;
+      transition: height 70ms ease-out, opacity 150ms ease;
+      will-change: height;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      [data-orb-state="LISTENING"] .orb-halo,
+      [data-orb-state="SPEAKING"] .orb-halo,
+      [data-orb-state="ROUTED_TO_ANM"] .orb-halo {
+        animation: halo-ripple 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      }
+
+      [data-orb-state="INTERRUPTED"] .voice-orb {
+        animation: barge-flash 0.7s ease-in-out 2;
+      }
+
+      .dot-pulse {
+        animation: soft-pulse 1.8s ease-in-out infinite;
+      }
+
+      .tile-flash {
+        animation: tile-highlight 0.9s ease-out;
+      }
+    }
+
+    @keyframes halo-ripple {
+      0% { transform: scale(1); opacity: 0.42; }
+      100% { transform: scale(1.48); opacity: 0; }
+    }
+
+    @keyframes barge-flash {
+      0%, 100% { box-shadow: 0 14px 30px -8px rgba(217, 119, 6, 0.38), 0 0 0 7px rgba(217, 119, 6, 0.22); }
+      50% { box-shadow: 0 18px 36px -6px rgba(217, 119, 6, 0.52), 0 0 0 14px rgba(217, 119, 6, 0.12); }
+    }
+
+    @keyframes soft-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.92); }
+    }
+
+    @keyframes tile-highlight {
+      0% { background-color: rgba(254, 243, 199, 0.92); }
+      100% { background-color: transparent; }
+    }
+
+    .card-elevated {
+      box-shadow: 0 4px 18px -6px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .clean-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .clean-scroll::-webkit-scrollbar-track { background: transparent; }
+    .clean-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    .clean-scroll::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="bg-canvas font-sans text-slate-900 min-h-screen lg:h-screen lg:overflow-hidden flex flex-col">
+
+  <!-- =========================================================================
+       DISMISSIBLE FILE:// ORIGIN WARNING BANNER (Only shown on file://)
+       ========================================================================= -->
+  <div
+    id="file-origin-banner"
+    class="hidden shrink-0 bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950"
+    role="status"
+  >
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="px-2 py-0.5 rounded-full bg-amber-200/80 font-semibold text-[10.5px] uppercase tracking-wide text-amber-950">
+        file:// Detected
+      </span>
+      <span>
+        Chrome cannot save microphone permissions on <code class="font-mono font-semibold">file://</code>. Run locally to allow mic permanently:
+      </span>
+      <code class="px-2 py-0.5 rounded bg-white border border-amber-300 font-mono text-[11px] text-slate-800">
+        python -m http.server 8080
+      </code>
+      <button
+        id="btn-copy-http-cmd"
+        type="button"
+        class="px-2 py-0.5 rounded bg-amber-900 hover:bg-amber-800 text-white font-medium text-[11px] transition-colors cursor-pointer"
+      >
+        Copy Command
+      </button>
+      <span class="text-amber-800">then open <strong class="font-mono">http://localhost:8080</strong></span>
+    </div>
+    <button
+      id="btn-dismiss-file-banner"
+      type="button"
+      aria-label="Dismiss origin notice"
+      class="text-amber-800 hover:text-amber-950 font-semibold px-1.5 py-0.5 rounded hover:bg-amber-100 cursor-pointer"
+    >
+      ✕
+    </button>
+  </div>
+
+  <!-- =========================================================================
+       1. MINIMAL TOP HEADER BAR
+       ========================================================================= -->
+  <header class="h-14 shrink-0 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 z-30">
+    <!-- Left: Brand Mark + Title + Functional Prototype Pill -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0" aria-hidden="true">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v18" />
+          <path d="M7.5 8v8" />
+          <path d="M16.5 8v8" />
+          <path d="M3 11v2" />
+          <path d="M21 11v2" />
+        </svg>
+      </div>
+      <span class="text-[15px] font-semibold tracking-tight text-slate-900 truncate">ASHA Saathi</span>
+      <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-600">
+        Functional Prototype
+      </span>
+    </div>
+
+    <!-- Center/Right: Active Engine Pill + Latency + Prototype | Developer Toggle -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <!-- Active Voice Engine Pill -->
+      <div
+        id="header-engine-pill"
+        class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-900 transition-colors"
+      >
+        <span id="header-engine-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+        <span id="header-engine-text">Local Browser STT (No API Key)</span>
+      </div>
+
+      <!-- Live Latency Badge -->
+      <div
+        id="header-latency-pill"
+        class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 font-mono text-[11px] font-medium text-slate-600 transition-colors"
+      >
+        <span id="header-latency-dot" class="w-1.5 h-1.5 rounded-full bg-slate-300" aria-hidden="true"></span>
+        <span id="header-latency-text">-- ms</span>
+      </div>
+
+      <!-- Prototype | Developer Segmented Toggle -->
+      <div
+        role="tablist"
+        aria-label="Workspace mode"
+        class="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200"
+      >
+        <button
+          id="mode-btn-prototype"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          class="px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm cursor-pointer"
+        >
+          Prototype
+        </button>
+        <button
+          id="mode-btn-developer"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          class="px-3.5 py-1.5 rounded-[10px] text-xs font-medium transition-all text-slate-600 hover:text-slate-900 cursor-pointer flex items-center gap-1.5"
+        >
+          <span>Developer</span>
+          <span id="mode-dev-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       2. MAIN WORKSPACE (~40% Android Phone Mockup | ~60% Prototype / Developer)
+       ========================================================================= -->
+  <main class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-4 lg:py-5 flex flex-col lg:flex-row items-center lg:items-stretch gap-6 lg:gap-8 min-h-0">
+
+    <!-- =======================================================================
+         LEFT COLUMN (~40%) — ROLE TOGGLE + REALISTIC ANDROID PHONE MOCKUP
+         ======================================================================= -->
+    <section
+      aria-label="Android Mobile Application"
+      class="w-full lg:w-[40%] flex flex-col items-center justify-center gap-3 shrink-0 min-h-0"
+    >
+      <!-- ASHA | ANM Role Toggle Directly Above the Phone -->
+      <div
+        role="tablist"
+        aria-label="Mobile user role"
+        class="inline-flex items-center p-1 rounded-full bg-white border border-slate-200 shadow-sm"
+      >
+        <button
+          id="role-btn-asha"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          class="px-4 py-1.5 rounded-full text-xs font-semibold transition-all bg-slate-900 text-white shadow-sm cursor-pointer"
+        >
+          ASHA
+        </button>
+        <button
+          id="role-btn-anm"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          class="relative px-4 py-1.5 rounded-full text-xs font-medium transition-all text-slate-600 hover:text-slate-900 cursor-pointer flex items-center gap-1.5"
+        >
+          <span>ANM</span>
+          <span
+            id="anm-badge-count"
+            class="hidden inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-none dot-pulse"
+            aria-label="1 pending emergency referral"
+          >
+            1
+          </span>
+        </button>
+      </div>
+
+      <!-- Realistic Modern Android Hardware Frame -->
+      <div class="relative flex items-center justify-center">
+        <!-- Side Hardware Buttons -->
+        <span class="android-side-btn hidden sm:block absolute -right-[3px] top-[120px] w-[3px] h-10 rounded-r-sm" aria-hidden="true"></span>
+        <span class="android-side-btn hidden sm:block absolute -right-[3px] top-[180px] w-[3px] h-20 rounded-r-sm" aria-hidden="true"></span>
+
+        <!-- Dark Titanium Chassis -->
+        <div
+          class="android-chassis relative w-[332px] sm:w-[354px] h-[636px] lg:h-[min(668px,calc(100vh-146px))] min-h-[575px] rounded-[44px] p-[10px] flex flex-col select-none"
+        >
+          <!-- Inner Screen -->
+          <div
+            id="phone-screen"
+            data-orb-state="TAP_TO_SPEAK"
+            class="android-screen relative flex-1 rounded-[35px] overflow-hidden flex flex-col"
+          >
+            <!-- Android Status Bar with Punch-Hole Camera -->
+            <div class="relative h-9 px-6 pt-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-800 shrink-0">
+              <span id="android-clock" class="tracking-tight tabular-nums">12:48</span>
+
+              <!-- Punch-Hole Camera -->
+              <span
+                class="absolute left-1/2 -translate-x-1/2 top-2.5 w-3.5 h-3.5 rounded-full bg-zinc-950 ring-1 ring-zinc-800 flex items-center justify-center"
+                aria-hidden="true"
+              >
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-800"></span>
+              </span>
+
+              <!-- 5G / Battery -->
+              <div class="flex items-center gap-1.5 text-slate-700" aria-hidden="true">
+                <span class="text-[10px] font-bold">5G</span>
+                <svg class="w-4 h-3.5" viewBox="0 0 24 16" fill="none">
+                  <rect x="1" y="2.5" width="18" height="11" rx="2.5" stroke="currentColor" stroke-width="1.8" />
+                  <rect x="3.5" y="5" width="12.5" height="6" rx="1" fill="currentColor" />
+                  <path d="M21 6.2v3.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- ===============================================================
+                 PHONE SCREEN A: ASHA FIELD WORKER (Zero-Keyboard Voice UI)
+                 =============================================================== -->
+            <div id="screen-asha" class="flex-1 flex flex-col justify-between px-4 sm:px-5 pt-1 pb-2.5 gap-2.5 min-h-0">
+              <!-- Minimal Phone Top Strip -->
+              <div class="flex items-center justify-between gap-2 shrink-0">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-teal-600" aria-hidden="true"></span>
+                  Field Worker
+                </span>
+
+                <div class="flex items-center gap-1.5">
+                  <!-- Language Selector Pill -->
+                  <button
+                    id="btn-phone-lang"
+                    type="button"
+                    title="Switch recognition language"
+                    class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200/80 text-[10.5px] font-mono font-medium text-slate-700 transition-colors cursor-pointer"
+                  >
+                    Hinglish / en-IN
+                  </button>
+                  <!-- Subtle Reset Visit Icon Button -->
+                  <button
+                    id="btn-phone-reset"
+                    type="button"
+                    aria-label="Reset current visit"
+                    title="Reset Visit"
+                    class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                      <path d="M3 3v5h5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Inline Non-Blocking Mic Warning (Hidden unless needed) -->
+              <div
+                id="phone-error-banner"
+                class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900 leading-snug shrink-0"
+                role="alert"
+              ></div>
+
+              <!-- Center Reactive 84px Voice Orb & State Pill -->
+              <div class="flex flex-col items-center justify-center py-0.5 shrink-0">
+                <div class="relative w-[108px] h-[108px] flex items-center justify-center">
+                  <span class="orb-halo absolute inset-2 rounded-full" aria-hidden="true"></span>
+                  <button
+                    id="voice-orb-btn"
+                    type="button"
+                    aria-label="Tap to speak or interrupt"
+                    aria-pressed="false"
+                    class="voice-orb relative z-10 rounded-full flex items-center justify-center cursor-pointer border-0"
+                  >
+                    <span id="waveform-bars" class="flex items-center justify-center gap-1.5" aria-hidden="true">
+                      <span class="wave-bar"></span>
+                      <span class="wave-bar"></span>
+                      <span class="wave-bar"></span>
+                      <span class="wave-bar"></span>
+                      <span class="wave-bar"></span>
+                    </span>
+                  </button>
+                </div>
+
+                <!-- High-Contrast State Pill -->
+                <span
+                  id="phone-state-pill"
+                  class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold tracking-wide uppercase transition-colors bg-teal-50 border-teal-200 text-teal-800"
+                >
+                  TAP TO SPEAK
+                </span>
+              </div>
+
+              <!-- Live Spoken Transcript Card (Empty on Startup) -->
+              <div
+                id="phone-transcript-card"
+                class="rounded-2xl bg-slate-50/90 border border-slate-200/80 px-3.5 py-2.5 min-h-[80px] flex flex-col justify-center gap-1 transition-colors shrink-0"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span id="phone-transcript-heading" class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Live Speech
+                  </span>
+                  <span id="phone-mic-status" class="font-mono text-[10px] text-slate-400">Mic Idle</span>
+                </div>
+                <p id="phone-transcript-live" class="text-[12.5px] leading-snug text-slate-400 break-words">
+                  Tap the orb and speak vitals in Hindi, Hinglish, or English...
+                </p>
+                <p id="phone-ai-reply" class="hidden text-[11.5px] leading-snug text-indigo-700 font-medium border-t border-slate-200/70 pt-1 mt-0.5 break-words"></p>
+              </div>
+
+              <!-- Compact 3-Tile Vitals Card -->
+              <div class="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] flex flex-col gap-2.5 shrink-0">
+                <!-- Patient Header (Appears when extracted) -->
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-[10px] font-medium uppercase tracking-wider text-slate-400">Patient</div>
+                    <div id="vital-patient" class="text-[13.5px] font-semibold text-slate-900 truncate">--</div>
+                  </div>
+                  <span
+                    id="vital-baseline-pill"
+                    class="hidden shrink-0 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 font-mono text-[10.5px] font-medium text-slate-600"
+                  >
+                    Prior: 118/76
+                  </span>
+                </div>
+
+                <!-- 3 Clean Tiles: BP | Symptom | Month -->
+                <div class="grid grid-cols-3 gap-2">
+                  <div id="tile-bp" class="rounded-xl bg-slate-50 border border-slate-200/80 px-2.5 py-2 transition-colors">
+                    <div class="text-[10px] font-medium uppercase tracking-wider text-slate-400">BP</div>
+                    <div id="vital-bp" class="font-mono text-[14px] font-semibold text-slate-900 mt-0.5 tabular-nums truncate">--/--</div>
+                  </div>
+                  <div id="tile-symptom" class="rounded-xl bg-slate-50 border border-slate-200/80 px-2.5 py-2 transition-colors">
+                    <div class="text-[10px] font-medium uppercase tracking-wider text-slate-400">Symptom</div>
+                    <div id="vital-symptom" class="text-[11.5px] font-semibold text-slate-700 mt-1 truncate">--</div>
+                  </div>
+                  <div id="tile-month" class="rounded-xl bg-slate-50 border border-slate-200/80 px-2.5 py-2 transition-colors">
+                    <div class="text-[10px] font-medium uppercase tracking-wider text-slate-400">Month</div>
+                    <div id="vital-month" class="font-mono text-[13.5px] font-semibold text-slate-900 mt-0.5 truncate">--</div>
+                  </div>
+                </div>
+
+                <!-- Bottom Status Banner -->
+                <div id="phone-footer-status" class="rounded-xl px-3 py-2 bg-slate-100 text-slate-600 text-center transition-all">
+                  <div id="phone-footer-main" class="text-[11.5px] font-semibold tracking-tight">Ready for Visit</div>
+                  <div id="phone-footer-sub" class="hidden text-[10px] font-medium opacity-90 mt-0.5"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ===============================================================
+                 PHONE SCREEN B: ANM SUPERVISOR (Approval View)
+                 =============================================================== -->
+            <div id="screen-anm" class="hidden flex-1 flex flex-col px-4 sm:px-5 pt-1.5 pb-2.5 gap-3.5 min-h-0 overflow-y-auto clean-scroll">
+              <div class="flex items-center justify-between gap-2 shrink-0">
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                  <span class="w-2 h-2 rounded-full bg-indigo-600" aria-hidden="true"></span>
+                  ANM Supervisor · RBAC Verified
+                </span>
+              </div>
+
+              <!-- Empty State -->
+              <div id="anm-empty-view" class="flex-1 flex flex-col justify-between gap-3">
+                <div class="rounded-2xl bg-slate-50 border border-slate-200/80 p-5 text-center flex flex-col items-center gap-2 mt-4">
+                  <div class="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                      <path d="m9 12 2 2 4-4" />
+                    </svg>
+                  </div>
+                  <h3 class="text-[13.5px] font-semibold text-slate-800">No pending high-risk referrals</h3>
+                  <p class="text-[11.5px] text-slate-500 leading-relaxed">
+                    When an ASHA Worker logs a clinical danger sign by voice, it routes here for 1-click sign-off.
+                  </p>
+                </div>
+
+                <!-- Seeded RCH Baseline Reference -->
+                <div class="rounded-2xl bg-white border border-slate-200 p-3.5 space-y-1.5">
+                  <div class="text-[10.5px] font-semibold uppercase tracking-wider text-slate-400">Seeded RCH Baselines</div>
+                  <div class="flex items-center justify-between text-xs py-1 border-b border-slate-100">
+                    <span class="font-medium text-slate-800">Sunita Devi <span class="text-slate-400">· M8</span></span>
+                    <span class="font-mono text-slate-600">118/76</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs py-1">
+                    <span class="font-medium text-slate-800">Meera Bai <span class="text-slate-400">· M6</span></span>
+                    <span class="font-mono text-slate-600">114/72</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Active Pending Referral Card -->
+              <div id="anm-alert-view" class="hidden flex-1 flex flex-col justify-between gap-3">
+                <div class="rounded-2xl bg-white border border-rose-200 shadow-[0_6px_22px_-8px_rgba(225,29,72,0.16)] p-4 flex flex-col gap-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10.5px] font-semibold">
+                      HIGH RISK · PRE-ECLAMPSIA
+                    </span>
+                    <span id="anm-patient-id" class="font-mono text-[10.5px] text-slate-400">P-9821</span>
+                  </div>
+
+                  <div>
+                    <h3 id="anm-patient-name" class="text-[16px] font-semibold text-slate-900">--</h3>
+                    <p class="text-[11.5px] text-slate-500 mt-0.5">Logged live by ASHA Worker</p>
+                  </div>
+
+                  <div class="rounded-xl bg-rose-50/75 border border-rose-100 p-3 space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="text-slate-500">Prior: <strong id="anm-prior-bp" class="font-mono text-slate-700">--</strong></span>
+                      <span class="text-slate-300">→</span>
+                      <span class="text-rose-700 font-semibold">Now: <strong id="anm-live-bp" class="font-mono">--</strong></span>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-rose-200/60">
+                      <span id="anm-delta-pill" class="font-mono text-[11px] font-semibold text-rose-700">--</span>
+                      <span id="anm-symptom-pill" class="px-2 py-0.5 rounded bg-white border border-rose-200 text-rose-800 text-[11px] font-medium">--</span>
+                    </div>
+                  </div>
+
+                  <div class="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2 text-[11px] text-slate-600">
+                    <div class="font-semibold text-slate-800">MCP Card Rule Triggered (Non-LLM)</div>
+                    <div id="anm-rule-detail" class="font-mono text-[10.5px] text-slate-500 mt-0.5">BP &gt;= 140/90 + Edema</div>
+                  </div>
+                </div>
+
+                <button
+                  id="btn-anm-approve"
+                  type="button"
+                  class="w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-[13px] font-semibold shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                  <span>Approve Emergency PHC Referral</span>
+                </button>
+              </div>
+
+              <!-- Approved Confirmation Stamp -->
+              <div id="anm-approved-view" class="hidden flex-1 flex flex-col justify-center">
+                <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-5 text-center flex flex-col items-center gap-3">
+                  <div class="w-11 h-11 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 class="text-[15px] font-semibold text-emerald-950">✓ Approved · PHC Slot Tomorrow 10:00 AM</h3>
+                    <p id="anm-approved-patient" class="text-[12px] font-medium text-emerald-800 mt-1">--</p>
+                  </div>
+                  <div class="w-full h-px bg-emerald-200/80"></div>
+                  <p class="text-[11.5px] text-emerald-900/85 leading-relaxed">
+                    Voice confirmation dispatched to ASHA Worker &amp; incentive claim logged.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Android Bottom Gesture Pill -->
+            <div class="h-5 flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="w-28 h-1 rounded-full bg-slate-900/20"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         RIGHT COLUMN (~60%) — PROTOTYPE VIEW | DEVELOPER WORKBENCH
+         ======================================================================= -->
+    <section
+      aria-label="Live Progression and Developer Workbench"
+      class="w-full lg:w-[60%] flex flex-col min-h-0"
+    >
+      <!-- =====================================================================
+           VIEW A: PROTOTYPE MODE (Clutter-Free 5-Step Live Stepper)
+           ===================================================================== -->
+      <div id="panel-prototype" class="flex-1 flex flex-col justify-between gap-3.5 min-h-0">
+        <!-- Compact Header -->
+        <div class="flex items-center justify-between gap-2 shrink-0 pt-0.5">
+          <h1 class="text-[17px] font-semibold tracking-tight text-slate-900">Live Agentic Progression</h1>
+          <button
+            id="btn-proto-reset"
+            type="button"
+            class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+          >
+            Reset
+          </button>
+        </div>
+
+        <!-- Clean Vertical 5-Step Live Stepper -->
+        <div class="relative flex-1 min-h-0 overflow-y-auto clean-scroll pr-1 flex flex-col justify-center">
+          <div class="relative pl-9 py-1 space-y-2.5">
+            <!-- Vertical Track & Fill -->
+            <div class="absolute left-[13px] top-5 bottom-5 w-[2px] bg-slate-200 rounded-full" aria-hidden="true"></div>
+            <div
+              id="timeline-progress-bar"
+              class="absolute left-[13px] top-5 w-[2px] bg-teal-600 rounded-full transition-all duration-300"
+              style="height: 0%;"
+              aria-hidden="true"
+            ></div>
+
+            <!-- Step 1 -->
+            <article id="step-1" class="relative rounded-2xl bg-white/75 border border-slate-200/80 transition-all">
+              <div id="step-1-node" class="absolute -left-9 top-3.5 w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center text-[11px] font-semibold">1</div>
+              <div class="px-4 py-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-[13.5px] font-semibold text-slate-900">1. Live Voice &amp; Barge-In Stream</h2>
+                  <span id="step-1-badge" class="text-[11px] font-medium text-slate-400 shrink-0">Pending</span>
+                </div>
+                <div id="step-1-body" class="mt-1.5 text-[12px] text-slate-500">Tap the phone orb to capture live speech.</div>
+              </div>
+            </article>
+
+            <!-- Step 2 -->
+            <article id="step-2" class="relative rounded-2xl bg-white/60 border border-slate-200/70 transition-all">
+              <div id="step-2-node" class="absolute -left-9 top-3.5 w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center text-[11px] font-semibold">2</div>
+              <div class="px-4 py-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-[13.5px] font-semibold text-slate-900">2. Multilingual Entity Extraction</h2>
+                  <span id="step-2-badge" class="text-[11px] font-medium text-slate-400 shrink-0">Pending</span>
+                </div>
+                <div id="step-2-body" class="hidden mt-2 flex flex-wrap items-center gap-1.5"></div>
+              </div>
+            </article>
+
+            <!-- Step 3 -->
+            <article id="step-3" class="relative rounded-2xl bg-white/60 border border-slate-200/70 transition-all">
+              <div id="step-3-node" class="absolute -left-9 top-3.5 w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center text-[11px] font-semibold">3</div>
+              <div class="px-4 py-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-[13.5px] font-semibold text-slate-900">3. Deterministic Clinical Guardrails</h2>
+                  <span id="step-3-badge" class="text-[11px] font-medium text-slate-400 shrink-0">Pending</span>
+                </div>
+                <div id="step-3-body" class="hidden mt-2"></div>
+              </div>
+            </article>
+
+            <!-- Step 4 -->
+            <article id="step-4" class="relative rounded-2xl bg-white/60 border border-slate-200/70 transition-all">
+              <div id="step-4-node" class="absolute -left-9 top-3.5 w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center text-[11px] font-semibold">4</div>
+              <div class="px-4 py-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-[13.5px] font-semibold text-slate-900">4. FastMCP Action Execution</h2>
+                  <span id="step-4-badge" class="text-[11px] font-medium text-slate-400 shrink-0">Pending</span>
+                </div>
+                <div id="step-4-body" class="hidden mt-2 flex flex-wrap items-center gap-1.5"></div>
+              </div>
+            </article>
+
+            <!-- Step 5 -->
+            <article id="step-5" class="relative rounded-2xl bg-white/60 border border-slate-200/70 transition-all">
+              <div id="step-5-node" class="absolute -left-9 top-3.5 w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center text-[11px] font-semibold">5</div>
+              <div class="px-4 py-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="text-[13.5px] font-semibold text-slate-900">5. ANM Human-in-the-Loop &amp; PHC Booking</h2>
+                  <span id="step-5-badge" class="text-[11px] font-medium text-slate-400 shrink-0">Pending</span>
+                </div>
+                <div id="step-5-body" class="hidden mt-2 flex flex-wrap items-center justify-between gap-2"></div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Minimal Bottom Unit Economics Strip -->
+        <footer class="border-t border-slate-200 pt-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-slate-500 shrink-0">
+          <span class="font-medium text-slate-600">AI Studio Gemini Live + Cloud Run / Firestore</span>
+          <span class="font-mono text-slate-600">
+            Unit Economics: <strong class="text-slate-900 font-semibold">₹1.93 ($0.022)</strong> / visit
+          </span>
+        </footer>
+      </div>
+
+      <!-- =====================================================================
+           VIEW B: DEVELOPER MODE (3-Tab Solo Builder Workbench)
+           ===================================================================== -->
+      <div id="panel-developer" class="hidden flex-1 flex flex-col min-h-0 bg-white border border-slate-200 rounded-2xl card-elevated overflow-hidden">
+        <!-- Developer Inner Tab Navigation -->
+        <div class="px-4 pt-3 pb-0 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+          <div role="tablist" aria-label="Developer tools" class="flex items-center gap-1">
+            <button
+              id="dev-tab-checklist"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              class="px-3.5 py-2 text-xs font-semibold border-b-2 border-slate-900 text-slate-900 cursor-pointer"
+            >
+              Solo Setup Checklist
+            </button>
+            <button
+              id="dev-tab-diagnostics"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              class="px-3.5 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-900 cursor-pointer"
+            >
+              Connectivity Diagnostics
+            </button>
+            <button
+              id="dev-tab-code"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              class="px-3.5 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-900 cursor-pointer"
+            >
+              Backend Code &amp; Test Console
+            </button>
+          </div>
+          <span id="dev-tab-badge" class="hidden sm:inline font-mono text-[10.5px] text-slate-400 pb-2">
+            ₹0–₹500 Solo Build
+          </span>
+        </div>
+
+        <!-- TAB 1: SOLO SETUP CHECKLIST (Saved in localStorage) -->
+        <div id="dev-pane-checklist" class="flex-1 overflow-y-auto clean-scroll p-4 space-y-3.5">
+          <!-- Progress Bar Header -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-xs font-semibold text-slate-900">End-to-End Solo Build Checklist</h2>
+                <p class="text-[11px] text-slate-500">Progress is saved automatically in your browser.</p>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span id="checklist-progress-text" class="font-mono text-xs font-semibold text-teal-700">0 / 10 Steps Complete</span>
+                <button
+                  id="btn-reset-checklist"
+                  type="button"
+                  class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-600 cursor-pointer"
+                >
+                  Reset Progress
+                </button>
+              </div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+              <div id="checklist-progress-bar" class="h-full bg-teal-600 rounded-full transition-all duration-300" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- 10 Checklist Items -->
+          <div id="checklist-container" class="space-y-2"></div>
+        </div>
+
+        <!-- TAB 2: CONNECTIVITY DIAGNOSTICS -->
+        <div id="dev-pane-diagnostics" class="hidden flex-1 overflow-y-auto clean-scroll p-4 space-y-4">
+          <!-- WebSocket Connection & Auto-Resume Controls -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-3">
+            <div class="flex flex-wrap items-end gap-2">
+              <label class="flex-1 min-w-[220px]">
+                <span class="block text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 mb-1">ADK WebSocket Backend URL</span>
+                <input
+                  id="dev-ws-url"
+                  type="text"
+                  value="ws://localhost:8000/ws/asha-live"
+                  class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 font-mono text-xs text-slate-800"
+                />
+              </label>
+              <button
+                id="btn-connect-ws"
+                type="button"
+                class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Connect
+              </button>
+              <button
+                id="btn-recheck-all"
+                type="button"
+                class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Re-Check All
+              </button>
+            </div>
+
+            <!-- Auto-resume toggle (Disabled by default on file://) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input id="chk-auto-resume" type="checkbox" class="rounded border-slate-300 text-teal-600" />
+                <span class="font-medium">Auto-resume mic after silence <span class="text-slate-400">(localhost only)</span></span>
+              </label>
+              <span id="diag-last-checked" class="font-mono text-[10.5px] text-slate-400">Ready</span>
+            </div>
+          </div>
+
+          <!-- 6 Backend & System Component Status Cards -->
+          <div id="diagnostics-grid" class="space-y-2"></div>
+        </div>
+
+        <!-- TAB 3: BACKEND CODE & TEST CONSOLE -->
+        <div id="dev-pane-code" class="hidden flex-1 overflow-y-auto clean-scroll p-4 space-y-4">
+          <!-- Muted-Mic Live Utterance Tester -->
+          <div class="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-xs font-semibold text-slate-900">Muted-Mic Live Utterance Tester</h2>
+              <span class="font-mono text-[10px] text-slate-400">Runs exact live parser + guardrails</span>
+            </div>
+
+            <form id="dev-utterance-form" class="flex gap-2">
+              <input
+                id="dev-utterance-input"
+                type="text"
+                placeholder="Type spoken Hinglish/English vitals or off-topic text..."
+                class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-800"
+              />
+              <button
+                type="submit"
+                class="px-3.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                Run
+              </button>
+            </form>
+
+            <!-- 6 Quick-Test Buttons -->
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-quick-utterance="Sunita ji ka BP 150/100 hai, pair mein sujan hai, aath mahina chal raha hai" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-[11px] font-semibold cursor-pointer">
+                Hinglish High-Risk
+              </button>
+              <button type="button" data-quick-utterance="Nahi nahi, BP 140 hai" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-semibold cursor-pointer">
+                Barge-In Correction (BP 140)
+              </button>
+              <button type="button" data-quick-utterance="Sunita Devi BP 500/300, 14th month" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-900 text-[11px] font-semibold cursor-pointer">
+                False Vitals (BP 500/300)
+              </button>
+              <button type="button" data-quick-utterance="Aaj mausam kaisa hai aur cricket match kaun jeeta" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer">
+                Off-Topic Chatter
+              </button>
+              <button type="button" data-quick-utterance="Sunita ji ka checkup hai, aathva mahina" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-semibold cursor-pointer">
+                Incomplete Entry
+              </button>
+              <button type="button" data-quick-utterance="Sunita Devi BP 118/76 normal, no swelling, month 8" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-semibold cursor-pointer">
+                Normal Visit (118/76)
+              </button>
+            </div>
+          </div>
+
+          <!-- Ready-to-Copy server.py Starter -->
+          <div class="rounded-xl border border-slate-200 overflow-hidden">
+            <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+              <span class="font-mono text-[11px] font-semibold text-slate-800">server.py — FastAPI + AI Studio Gemini Live + Guardrails + FastMCP</span>
+              <button
+                id="btn-copy-server-py"
+                type="button"
+                class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-mono text-[10.5px] font-medium cursor-pointer"
+              >
+                Copy server.py
+              </button>
+            </div>
+            <pre id="server-py-code" class="bg-slate-950 text-slate-200 p-3.5 font-mono text-[10.5px] leading-relaxed max-h-[240px] overflow-auto clean-scroll"></pre>
+          </div>
+
+          <!-- Live window.ASHA_STATE JSON Inspector -->
+          <div class="rounded-xl border border-slate-200 overflow-hidden">
+            <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+              <span class="font-mono text-[11px] font-semibold text-slate-800">Live window.ASHA_STATE Inspector</span>
+              <button
+                id="btn-copy-state-json"
+                type="button"
+                class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 font-mono text-[10.5px] text-slate-700 cursor-pointer"
+              >
+                Copy JSON
+              </button>
+            </div>
+            <pre id="dev-state-json" class="bg-slate-950 text-emerald-300 p-3.5 font-mono text-[10.5px] leading-relaxed max-h-[190px] overflow-auto clean-scroll"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       3. PERSISTENT MIC ENGINE, GUARDRAILS, CHECKLIST & DIAGNOSTICS SCRIPT
+       ========================================================================= -->
+  <script>
+    (() => {
+      'use strict';
+
+      // =======================================================================
+      // 1. Seeded Mock Patient Roster & Ready-to-Copy server.py Starter
+      // =======================================================================
+      const SEEDED_PATIENTS = [
+        { id: 'P-9821', name: 'Sunita Devi', aliases: ['sunita', 'sunita devi', 'sunita ji', 'सुनीता'], month: 8, priorSys: 118, priorDia: 76, phc: 'Urban PHC North' },
+        { id: 'P-9822', name: 'Meera Bai', aliases: ['meera', 'mira', 'meera bai', 'मीरा'], month: 6, priorSys: 114, priorDia: 72, phc: 'Urban PHC North' },
+      ];
+
+      const SERVER_PY_STARTER = `"""
+ASHA Saathi — Local Backend Starter (FastAPI + AI Studio Gemini Live + Guardrails + FastMCP)
+Run: uvicorn server:app --host 0.0.0.0 --port 8000 --reload
+"""
+import asyncio, base64, json, os, time
+from dotenv import load_dotenv
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from google import genai
+from google.genai import types
+
+load_dotenv()
+app = FastAPI(title="ASHA Saathi ADK/Live Bridge")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+MODEL = os.getenv("GEMINI_LIVE_MODEL", "gemini-3.8-live")
+client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+
+# Mock RCH / ANMOL Patient Store (swap with Firestore client when ready)
+VISITS_DB = []
+
+# --- Deterministic Clinical Guardrails (before_tool_callback mirror) ---
+def validate_clinical_vitals(patient: str, sys_bp: int, dia_bp: int, month: int, symptoms: list[str]):
+    if not (50 <= sys_bp <= 260) or not (30 <= dia_bp <= 160) or dia_bp >= sys_bp:
+        return {"code": "INVALID_DATA_BLOCKED", "blocked": True, "reason": f"Impossible BP {sys_bp}/{dia_bp}"}
+    if month is not None and not (1 <= month <= 10):
+        return {"code": "INVALID_DATA_BLOCKED", "blocked": True, "reason": f"Invalid month {month}"}
+    has_danger = any(k in " ".join(symptoms).lower() for k in ["swell", "sujan", "edema", "bleed", "headache"])
+    if (sys_bp >= 140 or dia_bp >= 90) and has_danger or sys_bp >= 160:
+        return {"code": "CRITICAL_PRE_ECLAMPSIA", "blocked": False, "reason": f"BP {sys_bp}/{dia_bp} + Danger Sign"}
+    return {"code": "ROUTINE_PASS", "blocked": False, "reason": f"Normal BP {sys_bp}/{dia_bp}"}
+
+# --- FastMCP Tool Functions ---
+def save_visit_record(patient: str, sys_bp: int, dia_bp: int, month: int, symptoms: list[str]):
+    record = {"patient": patient, "bp": f"{sys_bp}/{dia_bp}", "month": month, "symptoms": symptoms, "ts": time.time()}
+    VISITS_DB.append(record)
+    return {"tool": "save_visit_record", "status": "200 OK", "record": record}
+
+def trigger_anm_referral(patient: str, severity: str = "CRITICAL_PRE_ECLAMPSIA"):
+    return {"tool": "trigger_anm_referral", "status": "200 OK", "patient": patient, "severity": severity}
+
+def book_phc_slot(patient: str, slot: str = "Tomorrow 10:00 AM"):
+    return {"tool": "book_phc_slot", "status": "200 OK", "patient": patient, "slot": slot}
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "model": MODEL, "api_key_set": bool(GEMINI_API_KEY), "visits_saved": len(VISITS_DB)}
+
+@app.websocket("/ws/asha-live")
+async def asha_live_ws(ws: WebSocket):
+    await ws.accept()
+    if not client:
+        await ws.send_json({"error": "GEMINI_API_KEY missing in .env"})
+        await ws.close()
+        return
+
+    config = types.LiveConnectConfig(
+        response_modalities=["AUDIO"],
+        system_instruction=(
+            "You are ASHA Saathi, a concise Hinglish maternal health assistant. "
+            "Keep spoken replies under 12 words. Extract patient, BP, symptoms, and month."
+        ),
+    )
+    async with client.aio.live.connect(model=MODEL, config=config) as session:
+        async def browser_to_gemini():
+            try:
+                while True:
+                    msg = await ws.receive()
+                    if "bytes" in msg and msg["bytes"]:
+                        await session.send(input={"data": msg["bytes"], "mime_type": "audio/pcm;rate=16000"})
+                    elif "text" in msg and msg["text"]:
+                        data = json.loads(msg["text"])
+                        if data.get("type") == "anm_approval":
+                            res = book_phc_slot(data.get("patient", "Patient"))
+                            await ws.send_json({"tools": [res["tool"]], "anm_approved": True})
+            except WebSocketDisconnect:
+                pass
+
+        async def gemini_to_browser():
+            async for resp in session.receive():
+                sc = getattr(resp, "server_content", None)
+                if sc and getattr(sc, "interrupted", False):
+                    await ws.send_json({"interrupted": True})
+                if resp.data:
+                    await ws.send_json({"audio_pcm_base64": base64.b64encode(resp.data).decode("ascii")})
+
+        await asyncio.gather(browser_to_gemini(), gemini_to_browser())`;
+
+      // =======================================================================
+      // 2. 10-Step Solo Setup Checklist Definition (Persisted in localStorage)
+      // =======================================================================
+      const CHECKLIST_STORAGE_KEY = 'asha_saathi_solo_checklist_v1';
+      const SOLO_CHECKLIST_ITEMS = [
+        {
+          id: 1,
+          title: 'Serve index.html over http://localhost:8080',
+          desc: 'Eliminates repeated Chrome microphone permission prompts (Chrome cannot save mic access on file://).',
+          cmd: 'python -m http.server 8080',
+          note: 'Then open http://localhost:8080 in Chrome and click "Allow on every visit".',
+        },
+        {
+          id: 2,
+          title: 'Get a free Google AI Studio API Key',
+          desc: 'Go to aistudio.google.com → Create API Key. Free Tier (₹0) works for testing; optional $5 (~₹450) PAYG prepay if hitting rate limits. Do NOT use post-Nov 16, 2026 GCP $300 trial credit for Vertex/AI Studio.',
+          cmd: 'https://aistudio.google.com/apikey',
+          note: 'Copy your key safely—never paste it directly into index.html.',
+        },
+        {
+          id: 3,
+          title: 'Create Python 3.11+ project folder & virtual environment',
+          desc: 'Set up an isolated local folder for your FastAPI + Google ADK bridge.',
+          cmd: 'mkdir asha-saathi && cd asha-saathi && python -m venv .venv',
+          note: 'Activate with: source .venv/bin/activate (Mac/Linux) or .venv\\Scripts\\activate (Windows).',
+        },
+        {
+          id: 4,
+          title: 'Install Google ADK, GenAI SDK, FastAPI & FastMCP',
+          desc: 'Install all required Python packages in one command.',
+          cmd: 'pip install google-adk google-genai fastapi uvicorn websockets fastmcp python-dotenv',
+          note: 'Verify google-adk >= 1.17.0 for reliable barge-in handling.',
+        },
+        {
+          id: 5,
+          title: 'Create .env file for AI Studio mode',
+          desc: 'Point Google ADK directly to AI Studio so no Vertex AI billing is required.',
+          cmd: 'GOOGLE_GENAI_USE_VERTEXAI=FALSE\nGEMINI_API_KEY=your_key_here\nGEMINI_LIVE_MODEL=gemini-3.8-live',
+          note: 'Save as .env inside your asha-saathi folder.',
+        },
+        {
+          id: 6,
+          title: 'Save server.py from the Backend Code tab',
+          desc: 'Open the "Backend Code & Test Console" tab above, click "Copy server.py", and save it in your folder.',
+          cmd: 'touch server.py',
+          note: 'Contains FastAPI WebSocket bridge, deterministic Python guardrails, and 3 FastMCP tools.',
+        },
+        {
+          id: 7,
+          title: 'Launch local ADK server & connect',
+          desc: 'Start Uvicorn on port 8000, then switch to "Connectivity Diagnostics" and click Connect.',
+          cmd: 'uvicorn server:app --host 0.0.0.0 --port 8000 --reload',
+          note: 'The header badge will switch from "Local Browser STT" to "AI Studio · gemini-3.8-live (ADK BIDI)".',
+        },
+        {
+          id: 8,
+          title: 'Test live Hinglish vitals + mid-sentence barge-in',
+          desc: 'Tap the phone orb and speak: "Sunita ji ka BP 150/100 hai, pair mein sujan hai, aath mahina" → interrupt mid-reply with "Nahi nahi, BP 140 hai".',
+          cmd: null,
+          note: 'Confirm the audio cuts immediately, BP updates to 140/100, and Pre-Eclampsia still triggers.',
+        },
+        {
+          id: 9,
+          title: 'Test deterministic guardrails with false & irrelevant inputs',
+          desc: 'Speak "Aaj mausam kaisa hai?" (Off-Topic) and "BP 500/300, 14th month" (Invalid Range).',
+          cmd: null,
+          note: 'Confirm both are blocked before Firestore write in Step 3 & Step 4.',
+        },
+        {
+          id: 10,
+          title: 'Complete ANM 1-click approval & optional Cloud Run free-tier deploy',
+          desc: 'Switch the phone toggle to ANM, click "Approve Emergency PHC Referral", and verify the spoken confirmation. Optionally deploy to Cloud Run Always Free Tier or 30-day Gemini Enterprise Plus trial.',
+          cmd: 'gcloud run deploy asha-saathi --source . --region asia-south1 --allow-unauthenticated',
+          note: 'You now have a complete, portfolio-ready voice AI prototype!',
+        },
+      ];
+
+      function loadChecklistState() {
+        try {
+          const raw = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+          return raw ? JSON.parse(raw) : {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function saveChecklistState(map) {
+        try {
+          localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(map));
+        } catch (_) {}
+      }
+
+      // =======================================================================
+      // 3. Central Application State
+      // =======================================================================
+      const isFileProtocol = window.location.protocol === 'file:';
+
+      function createFreshVisitState(preserve = {}) {
+        return {
+          mode: preserve.mode || 'prototype',     // 'prototype' | 'developer'
+          devTab: preserve.devTab || 'checklist', // 'checklist' | 'diagnostics' | 'code'
+          role: preserve.role || 'ASHA',          // 'ASHA' | 'ANM'
+          lang: preserve.lang || 'en-IN',         // 'en-IN' | 'hi-IN'
+          autoResume: preserve.autoResume ?? false,
+          adkConnected: preserve.adkConnected ?? false,
+          micStreamReady: preserve.micStreamReady ?? false,
+          isListening: false,
+          orbState: 'TAP_TO_SPEAK',               // TAP_TO_SPEAK | LISTENING | SPEAKING | INTERRUPTED | BLOCKED | ROUTED_TO_ANM | CONFIRMED
+          latency_ms: null,
+          interruptedCount: 0,
+          lastInterrupted: false,
+          transcript_interim: '',
+          transcript_final: '',
+          ai_reply: '',
+          error_message: '',
+          savedVisitsCount: preserve.savedVisitsCount ?? 0,
+          checklist: preserve.checklist || loadChecklistState(),
+          vitals: {
+            patientId: null,
+            patient: null,
+            priorBp: null,
+            priorSys: null,
+            priorDia: null,
+            phc: 'Urban PHC North',
+            systolic: null,
+            diastolic: null,
+            bpDisplay: '--/--',
+            symptoms: [],
+            hasDangerSymptom: false,
+            month: null,
+            invalidFields: [],
+          },
+          guardrail: {
+            code: 'PENDING', // PENDING | OFF_TOPIC_BLOCKED | INVALID_DATA_BLOCKED | INCOMPLETE_DATA_HOLD | CRITICAL_PRE_ECLAMPSIA | ROUTINE_PASS
+            blocked: false,
+            reason: '',
+          },
+          tools: [],
+          referral: {
+            pending: false,
+            approved: false,
+          },
+          diagnostics: preserve.diagnostics || {
+            originMic: { status: isFileProtocol ? 'error' : 'fallback', summary: isFileProtocol ? 'Running on file:// — Chrome will re-prompt for mic' : 'http://localhost ready — tap orb to acquire persistent mic' },
+            voiceEngine: { status: 'fallback', summary: 'Local Browser STT (No API Key) — ADK WebSocket not connected' },
+            guardrails: { status: 'fallback', summary: 'Local JS Mirror active — backend callback offline' },
+            fastmcp: { status: 'fallback', summary: 'In-Memory Mock active — 3 tools simulated locally' },
+            store: { status: 'fallback', summary: 'Mock RCH Roster (Sunita Devi · 118/76) · 0 visits saved' },
+            rbac: { status: 'fallback', summary: 'Local Role Enforcement (ASHA_WORKER / ANM_SUPERVISOR)' },
+          },
+        };
+      }
+
+      window.ASHA_STATE = createFreshVisitState();
+
+      // =======================================================================
+      // 4. DOM References
+      // =======================================================================
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        fileOriginBanner: $('file-origin-banner'),
+        btnCopyHttpCmd: $('btn-copy-http-cmd'),
+        btnDismissFileBanner: $('btn-dismiss-file-banner'),
+        headerEnginePill: $('header-engine-pill'),
+        headerEngineDot: $('header-engine-dot'),
+        headerEngineText: $('header-engine-text'),
+        headerLatencyPill: $('header-latency-pill'),
+        headerLatencyDot: $('header-latency-dot'),
+        headerLatencyText: $('header-latency-text'),
+        modeBtnPrototype: $('mode-btn-prototype'),
+        modeBtnDeveloper: $('mode-btn-developer'),
+        modeDevDot: $('mode-dev-dot'),
+        roleBtnAsha: $('role-btn-asha'),
+        roleBtnAnm: $('role-btn-anm'),
+        anmBadgeCount: $('anm-badge-count'),
+        phoneScreen: $('phone-screen'),
+        androidClock: $('android-clock'),
+        screenAsha: $('screen-asha'),
+        screenAnm: $('screen-anm'),
+        btnPhoneLang: $('btn-phone-lang'),
+        btnPhoneReset: $('btn-phone-reset'),
+        phoneErrorBanner: $('phone-error-banner'),
+        voiceOrbBtn: $('voice-orb-btn'),
+        waveBars: Array.from(document.querySelectorAll('#waveform-bars .wave-bar')),
+        phoneStatePill: $('phone-state-pill'),
+        phoneTranscriptHeading: $('phone-transcript-heading'),
+        phoneMicStatus: $('phone-mic-status'),
+        phoneTranscriptLive: $('phone-transcript-live'),
+        phoneAiReply: $('phone-ai-reply'),
+        vitalPatient: $('vital-patient'),
+        vitalBaselinePill: $('vital-baseline-pill'),
+        tileBp: $('tile-bp'),
+        vitalBp: $('vital-bp'),
+        tileSymptom: $('tile-symptom'),
+        vitalSymptom: $('vital-symptom'),
+        tileMonth: $('tile-month'),
+        vitalMonth: $('vital-month'),
+        phoneFooterStatus: $('phone-footer-status'),
+        phoneFooterMain: $('phone-footer-main'),
+        phoneFooterSub: $('phone-footer-sub'),
+        anmEmptyView: $('anm-empty-view'),
+        anmAlertView: $('anm-alert-view'),
+        anmApprovedView: $('anm-approved-view'),
+        anmPatientId: $('anm-patient-id'),
+        anmPatientName: $('anm-patient-name'),
+        anmPriorBp: $('anm-prior-bp'),
+        anmLiveBp: $('anm-live-bp'),
+        anmDeltaPill: $('anm-delta-pill'),
+        anmSymptomPill: $('anm-symptom-pill'),
+        anmRuleDetail: $('anm-rule-detail'),
+        btnAnmApprove: $('btn-anm-approve'),
+        anmApprovedPatient: $('anm-approved-patient'),
+        panelPrototype: $('panel-prototype'),
+        panelDeveloper: $('panel-developer'),
+        btnProtoReset: $('btn-proto-reset'),
+        timelineProgressBar: $('timeline-progress-bar'),
+        devTabChecklist: $('dev-tab-checklist'),
+        devTabDiagnostics: $('dev-tab-diagnostics'),
+        devTabCode: $('dev-tab-code'),
+        devPaneChecklist: $('dev-pane-checklist'),
+        devPaneDiagnostics: $('dev-pane-diagnostics'),
+        devPaneCode: $('dev-pane-code'),
+        checklistProgressText: $('checklist-progress-text'),
+        checklistProgressBar: $('checklist-progress-bar'),
+        btnResetChecklist: $('btn-reset-checklist'),
+        checklistContainer: $('checklist-container'),
+        devWsUrl: $('dev-ws-url'),
+        btnConnectWs: $('btn-connect-ws'),
+        btnRecheckAll: $('btn-recheck-all'),
+        chkAutoResume: $('chk-auto-resume'),
+        diagLastChecked: $('diag-last-checked'),
+        diagnosticsGrid: $('diagnostics-grid'),
+        devUtteranceForm: $('dev-utterance-form'),
+        devUtteranceInput: $('dev-utterance-input'),
+        btnCopyServerPy: $('btn-copy-server-py'),
+        serverPyCode: $('server-py-code'),
+        btnCopyStateJson: $('btn-copy-state-json'),
+        devStateJson: $('dev-state-json'),
+      };
+
+      // Populate server.py starter once
+      els.serverPyCode.textContent = SERVER_PY_STARTER;
+
+      // Show file:// warning banner if opened directly from disk
+      if (isFileProtocol) {
+        els.fileOriginBanner.classList.remove('hidden');
+        els.chkAutoResume.disabled = true;
+      }
+
+      // Live Android Clock
+      function updateClock() {
+        const d = new Date();
+        els.androidClock.textContent = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+      updateClock();
+      setInterval(updateClock, 15000);
+
+      // Safe Clipboard Copy (works inside iframes & localhost)
+      function copyToClipboard(text, btnEl, labelAfter = 'Copied!') {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+        if (btnEl) {
+          const orig = btnEl.textContent;
+          btnEl.textContent = labelAfter;
+          setTimeout(() => { btnEl.textContent = orig; }, 1200);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      // =======================================================================
+      // 5. Persistent Microphone & Dual Voice Engine (NO Repeated Prompts!)
+      // =======================================================================
+      let persistentStream = null;   // Acquired ONCE and reused across all turns
+      let audioContext = null;
+      let analyserNode = null;
+      let pcmProcessor = null;
+      let visualizerRaf = null;
+      let recognition = null;
+      let adkSocket = null;
+      let activeAudioSources = [];
+      let nextPlayTime = 0;
+      let isSpeakingTTS = false;
+      let lastBpDisplayed = '--/--';
+
+      const ORB_STYLES = {
+        TAP_TO_SPEAK: { color: '#0D9488', glow: 'rgba(13,148,136,0.22)', halo: 'rgba(13,148,136,0.14)', label: 'TAP TO SPEAK', pill: 'bg-teal-50 border-teal-200 text-teal-800' },
+        LISTENING: { color: '#0D9488', glow: 'rgba(13,148,136,0.36)', halo: 'rgba(13,148,136,0.22)', label: 'LISTENING', pill: 'bg-teal-600 border-teal-700 text-white' },
+        SPEAKING: { color: '#4F46E5', glow: 'rgba(79,70,229,0.34)', halo: 'rgba(79,70,229,0.20)', label: 'SPEAKING', pill: 'bg-indigo-600 border-indigo-700 text-white' },
+        INTERRUPTED: { color: '#D97706', glow: 'rgba(217,119,6,0.38)', halo: 'rgba(217,119,6,0.22)', label: 'INTERRUPTED • UPDATING', pill: 'bg-amber-600 border-amber-700 text-white' },
+        BLOCKED: { color: '#D97706', glow: 'rgba(217,119,6,0.34)', halo: 'rgba(217,119,6,0.20)', label: 'BLOCKED', pill: 'bg-amber-100 border-amber-300 text-amber-900' },
+        ROUTED_TO_ANM: { color: '#DC2626', glow: 'rgba(220,38,38,0.36)', halo: 'rgba(220,38,38,0.22)', label: 'ROUTED TO ANM', pill: 'bg-rose-600 border-rose-700 text-white' },
+        CONFIRMED: { color: '#059669', glow: 'rgba(5,150,105,0.34)', halo: 'rgba(5,150,105,0.20)', label: 'CONFIRMED', pill: 'bg-emerald-600 border-emerald-700 text-white' },
+      };
+
+      function drawWaveform() {
+        const s = window.ASHA_STATE;
+        if (!analyserNode || !s.isListening) {
+          const rest = [10, 16, 22, 16, 10];
+          els.waveBars.forEach((b, i) => { b.style.height = `${rest[i]}px`; b.style.opacity = '0.88'; });
+          visualizerRaf = null;
+          return;
+        }
+        const bins = new Uint8Array(analyserNode.frequencyBinCount);
+        analyserNode.getByteFrequencyData(bins);
+        const picks = [2, 5, 9, 14, 20];
+        picks.forEach((idx, i) => {
+          const v = bins[idx] || 0;
+          els.waveBars[i].style.height = `${Math.max(8, Math.min(34, Math.round(8 + (v / 255) * 28)))}px`;
+          els.waveBars[i].style.opacity = v > 20 ? '1' : '0.78';
+        });
+        visualizerRaf = requestAnimationFrame(drawWaveform);
+      }
+
+      function downsample16kPCM(float32, inputRate) {
+        const ratio = inputRate / 16000;
+        const outLen = Math.round(float32.length / ratio);
+        const pcm = new Int16Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const sample = Math.max(-1, Math.min(1, float32[Math.min(float32.length - 1, Math.round(i * ratio))]));
+          pcm[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+        }
+        return pcm;
+      }
+
+      /**
+       * Acquires MediaStream ONCE and reuses it across all turns so Chrome
+       * never re-prompts for mic permissions between turns.
+       */
+      async function ensurePersistentMic() {
+        if (persistentStream && persistentStream.active) {
+          if (audioContext && audioContext.state === 'suspended') await audioContext.resume();
+          return true;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          window.ASHA_STATE.error_message = 'Microphone API unavailable. Open over http://localhost:8080 or use Developer Test Console.';
+          render();
+          return false;
+        }
+        try {
+          persistentStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          });
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          audioContext = new AudioCtx();
+          const source = audioContext.createMediaStreamSource(persistentStream);
+          analyserNode = audioContext.createAnalyser();
+          analyserNode.fftSize = 256;
+          analyserNode.smoothingTimeConstant = 0.72;
+          source.connect(analyserNode);
+
+          // 16 kHz PCM streamer for ADK WebSocket when connected
+          try {
+            pcmProcessor = audioContext.createScriptProcessor(4096, 1, 1);
+            source.connect(pcmProcessor);
+            pcmProcessor.connect(audioContext.destination);
+            pcmProcessor.onaudioprocess = (ev) => {
+              if (adkSocket && adkSocket.readyState === WebSocket.OPEN && window.ASHA_STATE.isListening) {
+                const pcm = downsample16kPCM(ev.inputBuffer.getChannelData(0), audioContext.sampleRate);
+                adkSocket.send(pcm.buffer);
+              }
+            };
+          } catch (_) {}
+
+          window.ASHA_STATE.micStreamReady = true;
+          window.ASHA_STATE.diagnostics.originMic = {
+            status: isFileProtocol ? 'fallback' : 'connected',
+            summary: isFileProtocol
+              ? 'Persistent MediaStream active (serve over http://localhost:8080 to persist across reloads)'
+              : 'Connected · http://localhost + Persistent 16 kHz PCM MediaStream active',
+          };
+          return true;
+        } catch (err) {
+          window.ASHA_STATE.error_message = err?.name === 'NotAllowedError'
+            ? 'Microphone blocked. Allow mic access in the browser address bar and tap again.'
+            : `Mic error: ${err?.message || 'Unable to open microphone.'}`;
+          window.ASHA_STATE.diagnostics.originMic = { status: 'error', summary: window.ASHA_STATE.error_message };
+          render();
+          return false;
+        }
+      }
+
+      function flushAudioPlayback() {
+        if ('speechSynthesis' in window) {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        }
+        isSpeakingTTS = false;
+        activeAudioSources.forEach((src) => { try { src.stop(); src.disconnect(); } catch (_) {} });
+        activeAudioSources = [];
+        if (audioContext) nextPlayTime = audioContext.currentTime;
+      }
+
+      function triggerBargeIn() {
+        flushAudioPlayback();
+        const s = window.ASHA_STATE;
+        s.interruptedCount += 1;
+        s.lastInterrupted = true;
+        s.orbState = 'INTERRUPTED';
+        render();
+      }
+
+      function stopListeningTurn() {
+        const s = window.ASHA_STATE;
+        s.isListening = false;
+        if (recognition) {
+          try {
+            recognition.onend = null;
+            recognition.stop();
+          } catch (_) {}
+          recognition = null;
+        }
+        if (visualizerRaf) {
+          cancelAnimationFrame(visualizerRaf);
+          visualizerRaf = null;
+        }
+        drawWaveform();
+        if (s.orbState === 'LISTENING') {
+          s.orbState = s.referral.approved ? 'CONFIRMED'
+            : s.guardrail.code === 'CRITICAL_PRE_ECLAMPSIA' ? 'ROUTED_TO_ANM'
+            : s.guardrail.blocked ? 'BLOCKED'
+            : 'TAP_TO_SPEAK';
+        }
+        s.transcript_interim = '';
+        render();
+      }
+
+      async function startListeningTurn() {
+        const s = window.ASHA_STATE;
+        s.error_message = '';
+        const ok = await ensurePersistentMic();
+        if (!ok) return;
+
+        s.isListening = true;
+        s.orbState = 'LISTENING';
+        render();
+        if (!visualizerRaf) visualizerRaf = requestAnimationFrame(drawWaveform);
+
+        // If ADK WebSocket is connected, raw PCM is already streaming—skip browser STT
+        if (s.adkConnected) return;
+
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+          s.error_message = 'Browser SpeechRecognition unsupported here. Use Chrome/Edge, connect ADK backend, or use Developer Test Console.';
+          stopListeningTurn();
+          return;
+        }
+
+        const rec = new SpeechRec();
+        rec.lang = s.lang;
+        rec.continuous = false; // Single-turn capture prevents silent infinite re-prompt loops
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+
+        rec.onresult = (event) => {
+          let interim = '';
+          let finalStr = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (event.results[i].isFinal) finalStr += event.results[i][0].transcript + ' ';
+            else interim += event.results[i][0].transcript;
+          }
+          if ((interim.trim() || finalStr.trim()) && isSpeakingTTS) {
+            triggerBargeIn();
+          }
+          if (interim.trim()) {
+            window.ASHA_STATE.transcript_interim = interim.trim();
+            render();
+          }
+          if (finalStr.trim()) {
+            processLiveUtterance(finalStr.trim());
+          }
+        };
+
+        rec.onerror = (ev) => {
+          if (ev.error === 'not-allowed') {
+            window.ASHA_STATE.error_message = 'Mic permission denied. Allow microphone access in browser settings.';
+          }
+          stopListeningTurn();
+        };
+
+        rec.onend = () => {
+          // CRITICAL FIX: Never auto-restart on file:// or by default.
+          // Transition cleanly to TAP_TO_SPEAK unless user explicitly enabled auto-resume on localhost.
+          if (!isFileProtocol && window.ASHA_STATE.autoResume && window.ASHA_STATE.isListening && !window.ASHA_STATE.adkConnected) {
+            try { rec.start(); return; } catch (_) {}
+          }
+          stopListeningTurn();
+        };
+
+        recognition = rec;
+        try { rec.start(); } catch (_) { stopListeningTurn(); }
+      }
+
+      function speakReply(text) {
+        if (!text || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = window.ASHA_STATE.lang;
+          u.rate = 1.04;
+          u.onstart = () => {
+            isSpeakingTTS = true;
+            window.ASHA_STATE.orbState = 'SPEAKING';
+            render();
+          };
+          u.onend = () => {
+            isSpeakingTTS = false;
+            const s = window.ASHA_STATE;
+            if (s.orbState === 'SPEAKING') {
+              s.orbState = s.referral.approved ? 'CONFIRMED'
+                : s.guardrail.code === 'CRITICAL_PRE_ECLAMPSIA' ? 'ROUTED_TO_ANM'
+                : s.guardrail.blocked ? 'BLOCKED'
+                : 'TAP_TO_SPEAK';
+              render();
+            }
+          };
+          u.onerror = () => { isSpeakingTTS = false; };
+          window.speechSynthesis.speak(u);
+        } catch (_) {}
+      }
+
+      // =======================================================================
+      // 6. Live Deterministic Clinical Parser & Guardrails (before_tool_callback)
+      // =======================================================================
+      const WORD_NUMS = {
+        ek: 1, one: 1, do: 2, two: 2, teen: 3, three: 3, chaar: 4, four: 4,
+        paanch: 5, panch: 5, five: 5, chhe: 6, six: 6, saat: 7, seven: 7,
+        aath: 8, aathva: 8, eighth: 8, eight: 8, nau: 9, nine: 9, das: 10, ten: 10,
+      };
+
+      function processLiveUtterance(rawText) {
+        const t0 = performance.now();
+        const s = window.ASHA_STATE;
+        const text = String(rawText || '').replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x0966)).trim();
+        const lower = text.toLowerCase();
+
+        s.transcript_interim = '';
+        s.transcript_final = text;
+        s.error_message = '';
+
+        const isCorrection = /\b(nahi|nahin|no|actually|sorry|galat|wrong|change|correct|update)\b|नहीं/i.test(lower);
+
+        // Match seeded patient or spoken name
+        let matched = SEEDED_PATIENTS.find((p) => p.aliases.some((a) => lower.includes(a))) || null;
+        let spokenName = matched ? matched.name : null;
+        if (!spokenName) {
+          const m = text.match(/(?:patient|name is|for)\s+([A-Za-z]{3,}(?:\s+[A-Za-z]{2,})?)/i) ||
+                    text.match(/\b([A-Za-z]{3,})\s+(?:ji|devi|bai|ka bp|ki bp)\b/i);
+          if (m && m[1] && !['nahi', 'sorry', 'blood', 'month', 'mausam'].includes(m[1].toLowerCase().split(' ')[0])) {
+            spokenName = m[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
+          }
+        }
+
+        // Parse BP (supports "150/100", "150 by 100", "BP 140", and impossible values like "500/300")
+        let sys = null, dia = null;
+        const bpMention = /\b(bp|b\.p\.|blood pressure|pressure|बीपी)\b/i.test(lower);
+        const pair = lower.match(/(?:bp|b\.p\.|blood pressure|pressure|बीपी)?\s*(-?\d{1,4})\s*(?:\/|by|over|upon|-)\s*(-?\d{1,4})/i);
+        if (pair) {
+          sys = parseInt(pair[1], 10);
+          dia = parseInt(pair[2], 10);
+        } else if (bpMention) {
+          const single = lower.match(/(?:bp|b\.p\.|blood pressure|बीपी)\s*(?:is|hai|was|to|:)?\s*(-?\d{1,4})/i);
+          if (single) {
+            sys = parseInt(single[1], 10);
+            if (s.vitals.diastolic !== null) dia = s.vitals.diastolic;
+          }
+        }
+
+        // Parse Month (supports valid 1-10 and invalid values like 14)
+        let month = null;
+        const mBefore = lower.match(/(-?\d{1,2})(?:st|nd|rd|th)?\s*(?:month|months|mahina|mahine|महीना)/i);
+        const mAfter = lower.match(/(?:month|mahina|gestation|महीना)\s*(?:is|of|:)?\s*(-?\d{1,2})/i);
+        if (mBefore) month = parseInt(mBefore[1], 10);
+        else if (mAfter) month = parseInt(mAfter[1], 10);
+        else {
+          const mw = lower.match(/\b([a-z]+)\s*(?:month|mahina|mahine)\b/i);
+          if (mw && mw[1] in WORD_NUMS) month = WORD_NUMS[mw[1]];
+        }
+
+        // Parse Symptoms
+        const syms = [];
+        let dangerSym = false;
+        if (/(sujan|soojan|swelling|swollen|edema|सूजन)/i.test(lower)) { syms.push('Pedal Swelling'); dangerSym = true; }
+        if (/(headache|sar dard|sir dard)/i.test(lower)) { syms.push('Severe Headache'); dangerSym = true; }
+        if (/(bleeding|khoon|seizure|fits)/i.test(lower)) { syms.push('Danger Bleeding'); dangerSym = true; }
+        const normalExplicit = /(no swelling|normal|no symptoms|theek hai|fine)/i.test(lower) && syms.length === 0;
+
+        // Clinical relevance check
+        const hasClinical = Boolean(
+          matched || spokenName || bpMention || sys !== null || month !== null || syms.length ||
+          /(pregnant|pregnancy|checkup|anc|visit|referral|phc|anm|vitals|sugar|fever)/i.test(lower) ||
+          (isCorrection && s.vitals.patient)
+        );
+
+        s.latency_ms = Math.max(210, Math.round(performance.now() - t0 + 280 + Math.random() * 90));
+
+        // 1. OFF_TOPIC_BLOCKED
+        if (!hasClinical) {
+          s.orbState = 'BLOCKED';
+          s.guardrail = { code: 'OFF_TOPIC_BLOCKED', blocked: true, reason: 'Off-topic speech ignored — clinical record protected.' };
+          s.tools = [];
+          s.ai_reply = 'Off-topic speech ignored. Please state patient name, BP, and symptoms.';
+          render();
+          speakReply(s.ai_reply);
+          return;
+        }
+
+        // Merge vitals (preserves context for mid-visit barge-in corrections)
+        const v = { ...s.vitals, invalidFields: [] };
+        if (matched) {
+          v.patientId = matched.id;
+          v.patient = matched.name;
+          v.priorSys = matched.priorSys;
+          v.priorDia = matched.priorDia;
+          v.priorBp = `${matched.priorSys}/${matched.priorDia}`;
+          v.phc = matched.phc;
+          if (v.month === null && month === null) v.month = matched.month;
+        } else if (spokenName) {
+          v.patientId = v.patientId || 'P-9840';
+          v.patient = spokenName;
+        }
+
+        if (sys !== null) {
+          v.systolic = sys;
+          if (dia !== null) v.diastolic = dia;
+          v.bpDisplay = v.diastolic !== null ? `${v.systolic}/${v.diastolic}` : `${v.systolic}/--`;
+        }
+        if (month !== null) v.month = month;
+        if (syms.length > 0) {
+          v.symptoms = Array.from(new Set([...v.symptoms.filter((x) => x !== 'Normal'), ...syms]));
+          v.hasDangerSymptom = v.hasDangerSymptom || dangerSym;
+        } else if (normalExplicit) {
+          v.symptoms = ['Normal'];
+          v.hasDangerSymptom = false;
+        }
+        s.vitals = v;
+
+        // 2. INVALID_DATA_BLOCKED
+        const errs = [];
+        if (v.systolic !== null && (v.systolic < 50 || v.systolic > 260)) { errs.push(`Systolic ${v.systolic} out of [50–260]`); v.invalidFields.push('bp'); }
+        if (v.diastolic !== null && (v.diastolic < 30 || v.diastolic > 160)) { errs.push(`Diastolic ${v.diastolic} out of [30–160]`); if (!v.invalidFields.includes('bp')) v.invalidFields.push('bp'); }
+        if (v.systolic !== null && v.diastolic !== null && v.systolic <= v.diastolic) { errs.push(`Systolic (${v.systolic}) <= Diastolic (${v.diastolic})`); if (!v.invalidFields.includes('bp')) v.invalidFields.push('bp'); }
+        if (v.month !== null && (v.month < 1 || v.month > 10)) { errs.push(`Gestation month ${v.month} out of [1–10]`); v.invalidFields.push('month'); }
+
+        if (errs.length > 0) {
+          s.orbState = 'BLOCKED';
+          s.guardrail = { code: 'INVALID_DATA_BLOCKED', blocked: true, reason: errs.join(' · ') };
+          s.tools = [];
+          s.referral = { pending: false, approved: false };
+          s.ai_reply = `Invalid reading blocked: ${errs[0]}. Please re-check and repeat.`;
+          render();
+          speakReply(s.ai_reply);
+          return;
+        }
+
+        // 3. INCOMPLETE_DATA_HOLD
+        const missing = [];
+        if (!v.patient) missing.push('patient name');
+        if (v.systolic === null || v.diastolic === null) missing.push('BP reading');
+        if (missing.length > 0) {
+          s.orbState = 'BLOCKED';
+          s.guardrail = { code: 'INCOMPLETE_DATA_HOLD', blocked: true, reason: `Missing ${missing.join(' & ')} — DB write held.` };
+          s.tools = [];
+          s.ai_reply = `Please state the ${missing.join(' and ')} to save the visit.`;
+          render();
+          speakReply(s.ai_reply);
+          return;
+        }
+
+        // 4. CRITICAL_PRE_ECLAMPSIA
+        const highBp = v.systolic >= 140 || v.diastolic >= 90;
+        const severeBp = v.systolic >= 160;
+        if ((highBp && v.hasDangerSymptom) || severeBp) {
+          s.savedVisitsCount += 1;
+          s.orbState = 'ROUTED_TO_ANM';
+          s.guardrail = {
+            code: 'CRITICAL_PRE_ECLAMPSIA',
+            blocked: false,
+            reason: `MCP Card Rule: BP ${v.systolic}/${v.diastolic} (>= 140/90)${v.hasDangerSymptom ? ' + ' + v.symptoms.join(', ') : ''}`,
+          };
+          s.tools = [
+            { name: `save_visit_record(${v.patientId}, ${v.systolic}/${v.diastolic})`, status: '200 OK' },
+            { name: 'trigger_anm_referral(CRITICAL_PRE_ECLAMPSIA)', status: '200 OK' },
+          ];
+          s.referral = { pending: true, approved: false };
+          s.diagnostics.store.summary = `Mock RCH Roster (Sunita Devi · 118/76) · ${s.savedVisitsCount} visit(s) saved`;
+          s.ai_reply = `${v.patient}, BP ${v.systolic} by ${v.diastolic}. High-risk routed to ANM.`;
+          render();
+          speakReply(s.ai_reply);
+          return;
+        }
+
+        // 5. ROUTINE_PASS
+        s.savedVisitsCount += 1;
+        s.orbState = 'CONFIRMED';
+        s.guardrail = { code: 'ROUTINE_PASS', blocked: false, reason: `BP ${v.systolic}/${v.diastolic} normal (< 140/90). No danger signs.` };
+        s.tools = [{ name: `save_visit_record(${v.patientId}, ${v.systolic}/${v.diastolic})`, status: '200 OK' }];
+        s.referral = { pending: false, approved: false };
+        s.diagnostics.store.summary = `Mock RCH Roster (Sunita Devi · 118/76) · ${s.savedVisitsCount} visit(s) saved`;
+        s.ai_reply = `${v.patient}, BP ${v.systolic} by ${v.diastolic} normal. Visit saved.`;
+        render();
+        speakReply(s.ai_reply);
+      }
+
+      // =======================================================================
+      // 7. ANM Approval & ADK WebSocket Connector
+      // =======================================================================
+      function approveReferral() {
+        const s = window.ASHA_STATE;
+        if (!s.referral.pending) return;
+        s.referral = { pending: false, approved: true };
+        s.orbState = 'CONFIRMED';
+        s.tools = [
+          ...s.tools,
+          { name: 'book_phc_slot(Tomorrow 10:00 AM)', status: '200 OK' },
+          { name: 'log_incentive_claim(ASHA_WORKER)', status: '200 OK' },
+        ];
+        if (adkSocket && adkSocket.readyState === WebSocket.OPEN) {
+          adkSocket.send(JSON.stringify({ type: 'anm_approval', patient: s.vitals.patient, approved: true }));
+        }
+        s.ai_reply = 'Referral ho gaya, kal 10 baje PHC mein slot hai.';
+        render();
+        speakReply(s.ai_reply);
+      }
+
+      function toggleAdkWebSocket() {
+        const s = window.ASHA_STATE;
+        if (adkSocket && (adkSocket.readyState === WebSocket.OPEN || adkSocket.readyState === WebSocket.CONNECTING)) {
+          adkSocket.close();
+          adkSocket = null;
+          s.adkConnected = false;
+          s.diagnostics.voiceEngine = { status: 'fallback', summary: 'Disconnected — Local Browser STT (No API Key) active' };
+          render();
+          return;
+        }
+        const url = (els.devWsUrl.value || '').trim();
+        if (!url) return;
+        try {
+          const ws = new WebSocket(url);
+          adkSocket = ws;
+          ws.onopen = () => {
+            s.adkConnected = true;
+            s.diagnostics.voiceEngine = { status: 'connected', summary: `Connected · AI Studio gemini-3.8-live (${url})` };
+            s.diagnostics.guardrails = { status: 'connected', summary: 'Connected · Python before_tool_callback active' };
+            s.diagnostics.fastmcp = { status: 'connected', summary: 'Connected · 3 FastMCP tools live' };
+            render();
+          };
+          ws.onmessage = (ev) => {
+            try {
+              const data = JSON.parse(ev.data);
+              if (data.interrupted) triggerBargeIn();
+              if (data.audio_pcm_base64) playPcmChunk(data.audio_pcm_base64);
+              if (data.transcript_final) processLiveUtterance(data.transcript_final);
+              if (data.anm_approved) approveReferral();
+            } catch (_) {}
+          };
+          ws.onerror = () => {
+            s.adkConnected = false;
+            s.diagnostics.voiceEngine = { status: 'fallback', summary: 'Backend unreachable — Local Browser STT (No API Key) active' };
+            render();
+          };
+          ws.onclose = () => {
+            s.adkConnected = false;
+            render();
+          };
+        } catch (_) {}
+      }
+
+      function playPcmChunk(b64) {
+        try {
+          if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          const raw = atob(b64);
+          const bytes = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          const int16 = new Int16Array(bytes.buffer);
+          const f32 = new Float32Array(int16.length);
+          for (let i = 0; i < int16.length; i++) f32[i] = int16[i] / 32768;
+          const buf = audioContext.createBuffer(1, f32.length, 24000);
+          buf.copyToChannel(f32, 0);
+          const src = audioContext.createBufferSource();
+          src.buffer = buf;
+          src.connect(audioContext.destination);
+          const t = Math.max(audioContext.currentTime, nextPlayTime);
+          src.start(t);
+          nextPlayTime = t + buf.duration;
+          activeAudioSources.push(src);
+        } catch (_) {}
+      }
+
+      // =======================================================================
+      // 8. Diagnostics & Solo Checklist Renderers
+      // =======================================================================
+      const DIAG_ITEMS = [
+        { key: 'originMic', title: '1. Origin & Persistent Microphone', fix: 'Run "python -m http.server 8080" and open http://localhost:8080 so Chrome saves mic permission permanently.' },
+        { key: 'voiceEngine', title: '2. Voice Engine (AI Studio Gemini Live / ADK BIDI)', fix: 'Set GEMINI_API_KEY in .env, run "uvicorn server:app --port 8000", then click Connect above.' },
+        { key: 'guardrails', title: '3. Deterministic Clinical Guardrails', fix: 'While backend is offline, all 4 MCP clinical rules run deterministically in local JS.' },
+        { key: 'fastmcp', title: '4. FastMCP Toolset (save_visit_record, trigger_anm_referral, book_phc_slot)', fix: 'Connect server.py to execute Python FastMCP tools; currently simulated in-memory.' },
+        { key: 'store', title: '5. Patient Record Store (Firestore / Mock RCH)', fix: 'Seeded with Sunita Devi (118/76) & Meera Bai (114/72). Connect Firestore credentials in server.py for persistence.' },
+        { key: 'rbac', title: '6. RBAC Governance (ASHA_WORKER / ANM_SUPERVISOR)', fix: 'Enforces separation of duties: ASHA logs visits by voice; only ANM Supervisor can approve PHC referrals.' },
+      ];
+
+      function renderChecklist() {
+        const s = window.ASHA_STATE;
+        const doneCount = SOLO_CHECKLIST_ITEMS.filter((it) => s.checklist[it.id]).length;
+        els.checklistProgressText.textContent = `${doneCount} / ${SOLO_CHECKLIST_ITEMS.length} Steps Complete`;
+        els.checklistProgressBar.style.width = `${(doneCount / SOLO_CHECKLIST_ITEMS.length) * 100}%`;
+
+        els.checklistContainer.innerHTML = SOLO_CHECKLIST_ITEMS.map((item) => {
+          const checked = Boolean(s.checklist[item.id]);
+          const cmdBlock = item.cmd
+            ? `<div class="mt-2 flex items-center justify-between gap-2 rounded-lg bg-slate-900 text-slate-100 px-2.5 py-1.5 font-mono text-[10.5px]">
+                 <span class="truncate whitespace-pre-wrap">${escapeHtml(item.cmd)}</span>
+                 <button type="button" data-copy-cmd="${item.id}" class="shrink-0 px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-white text-[10px] cursor-pointer">Copy</button>
+               </div>`
+            : '';
+          return `
+            <div class="rounded-xl border ${checked ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'} p-3 transition-colors">
+              <label class="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" data-check-step="${item.id}" ${checked ? 'checked' : ''} class="mt-0.5 rounded border-slate-300 text-teal-600 cursor-pointer" />
+                <div class="flex-1 min-w-0">
+                  <div class="text-xs font-semibold ${checked ? 'text-emerald-900 line-through' : 'text-slate-900'}">Step ${item.id}: ${escapeHtml(item.title)}</div>
+                  <p class="text-[11px] text-slate-600 mt-0.5 leading-snug">${escapeHtml(item.desc)}</p>
+                  ${cmdBlock}
+                  <p class="text-[10.5px] text-slate-400 mt-1">${escapeHtml(item.note)}</p>
+                </div>
+              </label>
+            </div>
+          `;
+        }).join('');
+
+        els.checklistContainer.querySelectorAll('[data-check-step]').forEach((box) => {
+          box.addEventListener('change', (e) => {
+            const id = Number(e.target.dataset.checkStep);
+            window.ASHA_STATE.checklist[id] = e.target.checked;
+            saveChecklistState(window.ASHA_STATE.checklist);
+            renderChecklist();
+          });
+        });
+
+        els.checklistContainer.querySelectorAll('[data-copy-cmd]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const item = SOLO_CHECKLIST_ITEMS.find((x) => x.id === Number(btn.dataset.copyCmd));
+            if (item && item.cmd) copyToClipboard(item.cmd, btn, 'Copied');
+          });
+        });
+      }
+
+      function renderDiagnostics() {
+        const s = window.ASHA_STATE;
+        els.btnConnectWs.textContent = s.adkConnected ? 'Disconnect' : 'Connect';
+        els.diagnosticsGrid.innerHTML = DIAG_ITEMS.map((item) => {
+          const d = s.diagnostics[item.key] || { status: 'fallback', summary: 'Not checked' };
+          const badge = d.status === 'connected'
+            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono text-[10px] font-semibold">Connected</span>'
+            : d.status === 'error'
+            ? '<span class="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-mono text-[10px] font-semibold">Action Needed</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-mono text-[10px] font-semibold">Fallback Active</span>';
+          const fixHtml = d.status !== 'connected'
+            ? `<details class="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-600">
+                 <summary class="cursor-pointer font-semibold text-slate-700 select-none">How to Fix</summary>
+                 <p class="mt-1 leading-snug">${escapeHtml(item.fix)}</p>
+               </details>`
+            : '';
+          return `
+            <div class="rounded-xl border border-slate-200 bg-white p-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-slate-900">${escapeHtml(item.title)}</span>
+                ${badge}
+              </div>
+              <p class="font-mono text-[11px] text-slate-500 mt-1">${escapeHtml(d.summary)}</p>
+              ${fixHtml}
+            </div>
+          `;
+        }).join('');
+      }
+
+      // =======================================================================
+      // 9. Master Render Function
+      // =======================================================================
+      function setStep(num, type, badgeText, html) {
+        const card = $(`step-${num}`), node = $(`step-${num}-node`), badge = $(`step-${num}-badge`), body = $(`step-${num}-body`);
+        badge.textContent = badgeText;
+        const map = {
+          pending: ['bg-white/60 border-slate-200/70 opacity-75', 'bg-white border-slate-200 text-slate-400', 'text-slate-400', String(num)],
+          active: ['bg-white border-teal-300 card-elevated', 'bg-teal-600 text-white', 'text-teal-700 font-semibold', String(num)],
+          blocked: ['bg-white border-amber-300 card-elevated', 'bg-amber-500 text-white', 'text-amber-700 font-semibold', '✕'],
+          critical: ['bg-white border-rose-300 card-elevated', 'bg-rose-600 text-white', 'text-rose-600 font-semibold', '!'],
+          done: ['bg-white border-slate-200', 'bg-emerald-600 text-white', 'text-emerald-700 font-semibold', '✓'],
+        };
+        const [cCls, nCls, bCls, nTxt] = map[type] || map.pending;
+        card.className = `relative rounded-2xl border transition-all ${cCls}`;
+        node.className = `absolute -left-9 top-3.5 w-7 h-7 rounded-full border flex items-center justify-center text-[11px] font-semibold ${nCls}`;
+        node.textContent = nTxt;
+        badge.className = `text-[11px] shrink-0 ${bCls}`;
+        if (html) { body.innerHTML = html; body.classList.remove('hidden'); }
+        else { body.innerHTML = ''; body.classList.add('hidden'); }
+      }
+
+      function render() {
+        const s = window.ASHA_STATE;
+        const orb = ORB_STYLES[s.orbState] || ORB_STYLES.TAP_TO_SPEAK;
+
+        // Top Mode Toggle
+        const isDev = s.mode === 'developer';
+        els.modeBtnPrototype.setAttribute('aria-selected', String(!isDev));
+        els.modeBtnDeveloper.setAttribute('aria-selected', String(isDev));
+        els.modeBtnPrototype.className = !isDev
+          ? 'px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm cursor-pointer'
+          : 'px-3.5 py-1.5 rounded-[10px] text-xs font-medium transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
+        els.modeBtnDeveloper.className = isDev
+          ? 'px-3.5 py-1.5 rounded-[10px] text-xs font-semibold transition-all bg-white text-slate-900 shadow-sm cursor-pointer flex items-center gap-1.5'
+          : 'px-3.5 py-1.5 rounded-[10px] text-xs font-medium transition-all text-slate-600 hover:text-slate-900 cursor-pointer flex items-center gap-1.5';
+        els.panelPrototype.classList.toggle('hidden', isDev);
+        els.panelDeveloper.classList.toggle('hidden', !isDev);
+
+        // Header Voice Engine & Latency Pills
+        if (s.adkConnected) {
+          els.headerEngineText.textContent = 'AI Studio · gemini-3.8-live (ADK BIDI)';
+          els.headerEnginePill.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800';
+          els.headerEngineDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 dot-pulse';
+          els.modeDevDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        } else {
+          els.headerEngineText.textContent = 'Local Browser STT (No API Key)';
+          els.headerEnginePill.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-medium text-amber-900';
+          els.headerEngineDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+          els.modeDevDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        }
+
+        if (typeof s.latency_ms === 'number') {
+          els.headerLatencyText.textContent = `${s.latency_ms} ms`;
+          els.headerLatencyDot.className = s.latency_ms < 600 ? 'w-1.5 h-1.5 rounded-full bg-emerald-500' : 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        } else {
+          els.headerLatencyText.textContent = '-- ms';
+          els.headerLatencyDot.className = 'w-1.5 h-1.5 rounded-full bg-slate-300';
+        }
+
+        // Phone Role Toggle
+        const isAnm = s.role === 'ANM';
+        els.roleBtnAsha.className = !isAnm
+          ? 'px-4 py-1.5 rounded-full text-xs font-semibold transition-all bg-slate-900 text-white shadow-sm cursor-pointer'
+          : 'px-4 py-1.5 rounded-full text-xs font-medium transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
+        els.roleBtnAnm.className = isAnm
+          ? 'relative px-4 py-1.5 rounded-full text-xs font-semibold transition-all bg-slate-900 text-white shadow-sm cursor-pointer flex items-center gap-1.5'
+          : 'relative px-4 py-1.5 rounded-full text-xs font-medium transition-all text-slate-600 hover:text-slate-900 cursor-pointer flex items-center gap-1.5';
+        els.anmBadgeCount.classList.toggle('hidden', !s.referral.pending);
+        els.screenAsha.classList.toggle('hidden', isAnm);
+        els.screenAnm.classList.toggle('hidden', !isAnm);
+
+        // Phone ASHA UI
+        els.btnPhoneLang.textContent = s.lang === 'en-IN' ? 'Hinglish / en-IN' : 'Hindi / hi-IN';
+        els.phoneScreen.setAttribute('data-orb-state', s.orbState);
+        els.phoneScreen.style.setProperty('--orb-color', orb.color);
+        els.phoneScreen.style.setProperty('--orb-glow', orb.glow);
+        els.phoneScreen.style.setProperty('--orb-halo', orb.halo);
+        els.phoneStatePill.textContent = orb.label;
+        els.phoneStatePill.className = `mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold tracking-wide uppercase transition-colors ${orb.pill}`;
+        els.phoneMicStatus.textContent = s.isListening ? 'Mic Active' : (s.micStreamReady ? 'Mic Ready' : 'Mic Idle');
+
+        if (s.error_message) {
+          els.phoneErrorBanner.textContent = s.error_message;
+          els.phoneErrorBanner.classList.remove('hidden');
+        } else {
+          els.phoneErrorBanner.classList.add('hidden');
+        }
+
+        if (s.transcript_interim) {
+          els.phoneTranscriptHeading.textContent = 'Hearing Now';
+          els.phoneTranscriptLive.textContent = `“${s.transcript_interim}”`;
+          els.phoneTranscriptLive.className = 'text-[12.5px] leading-snug text-teal-800 font-medium break-words';
+        } else if (s.transcript_final) {
+          els.phoneTranscriptHeading.textContent = s.lastInterrupted ? 'Corrected Speech (Barge-In)' : 'Spoken Input';
+          els.phoneTranscriptLive.textContent = `“${s.transcript_final}”`;
+          els.phoneTranscriptLive.className = 'text-[12.5px] leading-snug text-slate-800 font-medium break-words';
+        } else {
+          els.phoneTranscriptHeading.textContent = 'Live Speech';
+          els.phoneTranscriptLive.textContent = 'Tap the orb and speak vitals in Hindi, Hinglish, or English...';
+          els.phoneTranscriptLive.className = 'text-[12.5px] leading-snug text-slate-400 break-words';
+        }
+
+        if (s.ai_reply) {
+          els.phoneAiReply.textContent = `AI: ${s.ai_reply}`;
+          els.phoneAiReply.classList.remove('hidden');
+        } else {
+          els.phoneAiReply.classList.add('hidden');
+        }
+
+        // Vitals Card
+        const v = s.vitals;
+        els.vitalPatient.textContent = v.patient || '--';
+        if (v.priorBp) {
+          els.vitalBaselinePill.textContent = `Prior: ${v.priorBp}`;
+          els.vitalBaselinePill.classList.remove('hidden');
+        } else {
+          els.vitalBaselinePill.classList.add('hidden');
+        }
+        if (lastBpDisplayed !== v.bpDisplay && v.bpDisplay !== '--/--') {
+          els.tileBp.classList.remove('tile-flash');
+          void els.tileBp.offsetWidth;
+          els.tileBp.classList.add('tile-flash');
+        }
+        lastBpDisplayed = v.bpDisplay;
+        els.vitalBp.textContent = v.bpDisplay || '--/--';
+        els.vitalSymptom.textContent = v.symptoms.length ? v.symptoms.join(', ') : '--';
+        els.vitalMonth.textContent = v.month !== null ? `Month ${v.month}` : '--';
+
+        // Phone Bottom Banner
+        if (s.referral.approved) {
+          els.phoneFooterStatus.className = 'rounded-xl px-3 py-2 bg-emerald-600 text-white text-center shadow-sm';
+          els.phoneFooterMain.textContent = 'REFERRAL CONFIRMED • PHC 10:00 AM';
+          els.phoneFooterSub.textContent = `${v.phc} · Incentive Claim Logged`;
+          els.phoneFooterSub.classList.remove('hidden');
+        } else if (s.guardrail.code === 'CRITICAL_PRE_ECLAMPSIA') {
+          els.phoneFooterStatus.className = 'rounded-xl px-3 py-2 bg-rose-600 text-white text-center shadow-sm';
+          els.phoneFooterMain.textContent = 'HIGH RISK: PRE-ECLAMPSIA • ROUTED TO ANM';
+          els.phoneFooterSub.classList.add('hidden');
+        } else if (s.guardrail.blocked) {
+          els.phoneFooterStatus.className = 'rounded-xl px-3 py-2 bg-amber-100 border border-amber-300 text-amber-950 text-center';
+          els.phoneFooterMain.textContent = `GUARDRAIL BLOCKED · ${s.guardrail.code}`;
+          els.phoneFooterSub.classList.add('hidden');
+        } else if (s.guardrail.code === 'ROUTINE_PASS') {
+          els.phoneFooterStatus.className = 'rounded-xl px-3 py-2 bg-emerald-50 border border-emerald-200 text-emerald-900 text-center';
+          els.phoneFooterMain.textContent = 'ROUTINE VISIT SAVED';
+          els.phoneFooterSub.classList.add('hidden');
+        } else {
+          els.phoneFooterStatus.className = 'rounded-xl px-3 py-2 bg-slate-100 text-slate-600 text-center';
+          els.phoneFooterMain.textContent = 'Ready for Visit';
+          els.phoneFooterSub.classList.add('hidden');
+        }
+
+        // ANM Screen
+        els.anmEmptyView.classList.toggle('hidden', s.referral.pending || s.referral.approved);
+        els.anmAlertView.classList.toggle('hidden', !s.referral.pending);
+        els.anmApprovedView.classList.toggle('hidden', !s.referral.approved);
+        if (s.referral.pending) {
+          els.anmPatientId.textContent = v.patientId || 'NEW';
+          els.anmPatientName.textContent = `${v.patient}${v.month ? ' · Month ' + v.month : ''}`;
+          els.anmPriorBp.textContent = v.priorBp || 'None';
+          els.anmLiveBp.textContent = v.bpDisplay;
+          els.anmDeltaPill.textContent = v.priorSys ? `+${v.systolic - v.priorSys}/+${v.diastolic - v.priorDia} mmHg spike` : 'New baseline';
+          els.anmSymptomPill.textContent = v.symptoms.join(', ') || 'Severe BP';
+          els.anmRuleDetail.textContent = s.guardrail.reason;
+        }
+        if (s.referral.approved) {
+          els.anmApprovedPatient.textContent = `${v.patient} (${v.bpDisplay}) · ${v.phc}`;
+        }
+
+        // Prototype 5-Step Progression
+        const g = s.guardrail.code;
+        const pct = (s.referral.approved || g === 'ROUTINE_PASS') ? 100 : s.referral.pending ? 80 : s.guardrail.blocked ? 60 : s.transcript_final ? 40 : s.isListening ? 15 : 0;
+        els.timelineProgressBar.style.height = `${pct}%`;
+
+        setStep(
+          1,
+          s.isListening ? 'active' : s.transcript_final ? 'done' : 'pending',
+          s.isListening ? 'Listening' : s.transcript_final ? 'Captured' : 'Pending',
+          s.transcript_final || s.isListening
+            ? `<div class="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                 <span class="px-2 py-0.5 rounded bg-slate-100 font-mono text-slate-700">${s.adkConnected ? 'AI Studio · gemini-3.8-live' : 'Local Browser STT'}</span>
+                 ${s.latency_ms ? `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-mono font-semibold">${s.latency_ms} ms</span>` : ''}
+                 ${s.interruptedCount ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-mono font-semibold">VAD Barge-In: Audio Flushed (${s.interruptedCount})</span>` : ''}
+               </div>`
+            : '<span class="text-[12px] text-slate-400">Tap the phone orb to capture live speech.</span>'
+        );
+
+        const hasEntity = Boolean(v.patient || v.systolic !== null || v.symptoms.length || v.month !== null);
+        setStep(
+          2,
+          hasEntity ? 'done' : g === 'OFF_TOPIC_BLOCKED' ? 'blocked' : 'pending',
+          hasEntity ? 'Extracted' : g === 'OFF_TOPIC_BLOCKED' ? 'No Entities' : 'Pending',
+          hasEntity
+            ? [
+                v.patient ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-medium">patient: <strong>${escapeHtml(v.patient)}</strong></span>` : '',
+                v.bpDisplay !== '--/--' ? `<span class="px-2 py-0.5 rounded bg-slate-100 font-mono text-xs font-semibold">bp: ${escapeHtml(v.bpDisplay)}</span>` : '',
+                v.symptoms.length ? `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-900 text-xs font-medium">symptom: ${escapeHtml(v.symptoms.join(', '))}</span>` : '',
+                v.month !== null ? `<span class="px-2 py-0.5 rounded bg-slate-100 font-mono text-xs">month: ${v.month}</span>` : '',
+              ].join('')
+            : ''
+        );
+
+        setStep(
+          3,
+          g === 'PENDING' ? 'pending' : s.guardrail.blocked ? 'blocked' : g === 'CRITICAL_PRE_ECLAMPSIA' ? 'critical' : 'done',
+          g === 'PENDING' ? 'Pending' : g,
+          s.guardrail.reason ? `<div class="text-xs font-medium ${s.guardrail.blocked ? 'text-amber-900' : g === 'CRITICAL_PRE_ECLAMPSIA' ? 'text-rose-800' : 'text-emerald-800'}">${escapeHtml(s.guardrail.reason)}</div>` : ''
+        );
+
+        setStep(
+          4,
+          s.guardrail.blocked ? 'blocked' : s.tools.length ? 'done' : 'pending',
+          s.guardrail.blocked ? 'Blocked' : s.tools.length ? `${s.tools.length} Executed` : 'Pending',
+          s.guardrail.blocked
+            ? '<span class="text-xs font-medium text-amber-800">Database write prevented by deterministic guardrail.</span>'
+            : s.tools.map((t) => `<span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[11px] text-emerald-900">${escapeHtml(t.name)} · <strong>${t.status}</strong></span>`).join('')
+        );
+
+        if (s.referral.approved) {
+          setStep(5, 'done', 'Approved', '<span class="text-xs font-semibold text-emerald-800">✓ book_phc_slot(10:00 AM) + log_incentive_claim() executed</span>');
+        } else if (s.referral.pending) {
+          setStep(
+            5,
+            'critical',
+            'Awaiting ANM',
+            `<span class="text-xs font-medium text-rose-700">Awaiting ANM Supervisor sign-off</span>
+             <button id="btn-switch-anm" type="button" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">Switch Phone to ANM →</button>`
+          );
+          const jump = $('btn-switch-anm');
+          if (jump) jump.addEventListener('click', () => { window.ASHA_STATE.role = 'ANM'; render(); });
+        } else if (g === 'ROUTINE_PASS') {
+          setStep(5, 'done', 'Not Required', '<span class="text-xs text-slate-500">Routine visit — no emergency referral required.</span>');
+        } else {
+          setStep(5, 'pending', 'Pending', '');
+        }
+
+        // Developer Inner Tabs
+        const tabs = [
+          ['checklist', els.devTabChecklist, els.devPaneChecklist],
+          ['diagnostics', els.devTabDiagnostics, els.devPaneDiagnostics],
+          ['code', els.devTabCode, els.devPaneCode],
+        ];
+        tabs.forEach(([key, btn, pane]) => {
+          const active = s.devTab === key;
+          btn.setAttribute('aria-selected', String(active));
+          btn.className = active
+            ? 'px-3.5 py-2 text-xs font-semibold border-b-2 border-slate-900 text-slate-900 cursor-pointer'
+            : 'px-3.5 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-900 cursor-pointer';
+          pane.classList.toggle('hidden', !active);
+        });
+
+        renderChecklist();
+        renderDiagnostics();
+        els.devStateJson.textContent = JSON.stringify({
+          adkConnected: s.adkConnected,
+          micStreamReady: s.micStreamReady,
+          orbState: s.orbState,
+          latency_ms: s.latency_ms,
+          interruptedCount: s.interruptedCount,
+          transcript_final: s.transcript_final,
+          vitals: s.vitals,
+          guardrail: s.guardrail,
+          tools: s.tools,
+          referral: s.referral,
+        }, null, 2);
+      }
+
+      // =======================================================================
+      // 10. Event Bindings
+      // =======================================================================
+      els.btnCopyHttpCmd.addEventListener('click', () => copyToClipboard('python -m http.server 8080', els.btnCopyHttpCmd, 'Copied!'));
+      els.btnDismissFileBanner.addEventListener('click', () => els.fileOriginBanner.classList.add('hidden'));
+
+      els.modeBtnPrototype.addEventListener('click', () => { window.ASHA_STATE.mode = 'prototype'; render(); });
+      els.modeBtnDeveloper.addEventListener('click', () => { window.ASHA_STATE.mode = 'developer'; render(); });
+      els.roleBtnAsha.addEventListener('click', () => { window.ASHA_STATE.role = 'ASHA'; render(); });
+      els.roleBtnAnm.addEventListener('click', () => { window.ASHA_STATE.role = 'ANM'; render(); });
+
+      els.btnPhoneLang.addEventListener('click', () => {
+        window.ASHA_STATE.lang = window.ASHA_STATE.lang === 'en-IN' ? 'hi-IN' : 'en-IN';
+        render();
+      });
+
+      function resetCurrentVisit() {
+        stopListeningTurn();
+        flushAudioPlayback();
+        const s = window.ASHA_STATE;
+        window.ASHA_STATE = createFreshVisitState({
+          mode: s.mode,
+          devTab: s.devTab,
+          role: 'ASHA',
+          lang: s.lang,
+          autoResume: s.autoResume,
+          adkConnected: s.adkConnected,
+          micStreamReady: s.micStreamReady,
+          savedVisitsCount: s.savedVisitsCount,
+          checklist: s.checklist,
+          diagnostics: s.diagnostics,
+        });
+        lastBpDisplayed = '--/--';
+        render();
+      }
+      els.btnPhoneReset.addEventListener('click', resetCurrentVisit);
+      els.btnProtoReset.addEventListener('click', resetCurrentVisit);
+
+      els.voiceOrbBtn.addEventListener('click', () => {
+        if (isSpeakingTTS) {
+          triggerBargeIn();
+          startListeningTurn();
+          return;
+        }
+        if (window.ASHA_STATE.isListening) stopListeningTurn();
+        else startListeningTurn();
+      });
+
+      els.btnAnmApprove.addEventListener('click', approveReferral);
+
+      // Developer Tabs
+      els.devTabChecklist.addEventListener('click', () => { window.ASHA_STATE.devTab = 'checklist'; render(); });
+      els.devTabDiagnostics.addEventListener('click', () => { window.ASHA_STATE.devTab = 'diagnostics'; render(); });
+      els.devTabCode.addEventListener('click', () => { window.ASHA_STATE.devTab = 'code'; render(); });
+
+      els.btnResetChecklist.addEventListener('click', () => {
+        window.ASHA_STATE.checklist = {};
+        saveChecklistState({});
+        renderChecklist();
+      });
+
+      els.btnConnectWs.addEventListener('click', toggleAdkWebSocket);
+      els.btnRecheckAll.addEventListener('click', () => {
+        els.diagLastChecked.textContent = `Checked ${new Date().toTimeString().slice(0, 8)}`;
+        renderDiagnostics();
+      });
+      els.chkAutoResume.addEventListener('change', (e) => {
+        window.ASHA_STATE.autoResume = e.target.checked;
+      });
+
+      // Developer Muted-Mic Utterance Tester
+      els.devUtteranceForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = (els.devUtteranceInput.value || '').trim();
+        if (!val) return;
+        if (isSpeakingTTS) triggerBargeIn();
+        els.devUtteranceInput.value = '';
+        processLiveUtterance(val);
+      });
+
+      document.querySelectorAll('[data-quick-utterance]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (isSpeakingTTS) triggerBargeIn();
+          processLiveUtterance(btn.getAttribute('data-quick-utterance'));
+        });
+      });
+
+      els.btnCopyServerPy.addEventListener('click', () => copyToClipboard(SERVER_PY_STARTER, els.btnCopyServerPy, 'Copied server.py!'));
+      els.btnCopyStateJson.addEventListener('click', () => copyToClipboard(els.devStateJson.textContent, els.btnCopyStateJson, 'Copied!'));
+
+      // Initial render
+      render();
+    })();
+  </script>
+</body>
+</html>
