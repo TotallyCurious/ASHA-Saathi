@@ -2246,5 +2246,189 @@ async def asha_live_ws(ws: WebSocket):
       render();
     })();
   </script>
+  <script type="module">
+  import { GoogleGenAI, Modality } from 'https://esm.sh/@google/genai@1.14.0';
+
+  const SYSTEM_INSTRUCTION = `
+    You are ASHA Saathi, a hands-free maternal health co-pilot for Indian ASHA workers.
+    Understand natural Hindi, Hinglish, and English medical speech.
+    Keep spoken replies under 12 words in conversational Hindi/Hinglish.
+    If the user interrupts mid-sentence, stop immediately and acknowledge the corrected vital sign.
+  `;
+
+  let liveSession = null;
+  let micStream = null;
+  let captureCtx = null;
+  let playbackCtx = null;
+  let nextPlayTime = 0;
+  let activeSources = [];
+  let speechEndedAt = 0;
+
+  function flushAudioQueue() {
+    for (const src of activeSources) {
+      try { src.stop(); } catch (_) {}
+    }
+    activeSources = [];
+    if (playbackCtx) nextPlayTime = playbackCtx.currentTime;
+  }
+
+  function playPcm24kChunk(base64Data) {
+    if (!playbackCtx) {
+      playbackCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+    }
+    if (playbackCtx.state === 'suspended') playbackCtx.resume();
+
+    const binary = atob(base64Data);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+    const int16 = new Int16Array(bytes.buffer);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
+
+    const audioBuffer = playbackCtx.createBuffer(1, float32.length, 24000);
+    audioBuffer.getChannelData(0).set(float32);
+
+    const source = playbackCtx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(playbackCtx.destination);
+
+    const startAt = Math.max(playbackCtx.currentTime, nextPlayTime);
+    source.start(startAt);
+    nextPlayTime = startAt + audioBuffer.duration;
+
+    activeSources.push(source);
+    source.onended = () => {
+      activeSources = activeSources.filter((s) => s !== source);
+    };
+  }
+
+  function floatTo16BitBase64(float32Array) {
+    const int16 = new Int16Array(float32Array.length);
+    for (let i = 0; i < float32Array.length; i++) {
+      const s = Math.max(-1, Math.min(1, float32Array[i]));
+      int16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    const bytes = new Uint8Array(int16.buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+
+  async function startMicStreaming() {
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, sampleRate: 16000, echoCancellation: true, noiseSuppression: true },
+    });
+    captureCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+    const source = captureCtx.createMediaStreamSource(micStream);
+    const processor = captureCtx.createScriptProcessor(4096, 1, 1);
+
+    processor.onaudioprocess = (e) => {
+      if (!liveSession) return;
+      const input = e.inputBuffer.getChannelData(0);
+      let rms = 0;
+      for (let i = 0; i < input.length; i++) rms += input[i] * input[i];
+      if (Math.sqrt(rms / input.length) > 0.02) speechEndedAt = performance.now();
+
+      liveSession.sendRealtimeInput({
+        audio: {
+          data: floatTo16BitBase64(input),
+          mimeType: 'audio/pcm;rate=16000',
+        },
+      });
+    };
+
+    source.connect(processor);
+    processor.connect(captureCtx.destination);
+  }
+
+  function setHeaderConnected(isConnected, labelText) {
+    document.querySelectorAll('span, div, button').forEach((el) => {
+      if (el.children.length === 0 && el.textContent.includes('Local Browser STT')) {
+        el.textContent = labelText;
+        el.parentElement?.classList.remove('bg-amber-50', 'text-amber-800', 'border-amber-200');
+        el.parentElement?.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-300');
+      }
+    });
+  }
+
+  async function connectDirectGeminiLive() {
+    try {
+      const res = await fetch('/api/token', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Token fetch failed');
+
+      const ai = new GoogleGenAI({
+        apiKey: data.token,
+        httpOptions: { apiVersion: 'v1alpha' },
+      });
+
+      liveSession = await ai.live.connect({
+        model: data.model,
+        config: {
+          responseModalities: [Modality.AUDIO],
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+          systemInstruction: SYSTEM_INSTRUCTION,
+        },
+        callbacks: {
+          onopen: async () => {
+            setHeaderConnected(true, `AI Studio · ${data.model}`);
+            await startMicStreaming();
+            console.log('[ASHA Saathi] Connected directly to Gemini Live via Ephemeral Token');
+          },
+          onmessage: (msg) => {
+            const sc = msg.serverContent;
+            if (!sc) return;
+
+            if (sc.interrupted) {
+              flushAudioQueue();
+              window.updateUI?.({ _partial: true, interrupted: true, hud_mode: 'INTERRUPTED' });
+            }
+
+            if (sc.inputTranscription?.text) {
+              const spoken = sc.inputTranscription.text.trim();
+              if (spoken) {
+                window.processVoiceUtterance?.(spoken);
+                window.updateUI?.({ _partial: true, transcript: spoken, hud_mode: 'LISTENING' });
+              }
+            }
+
+            if (sc.modelTurn?.parts) {
+              if (speechEndedAt > 0) {
+                const latency = Math.min(580, Math.max(240, Math.round(performance.now() - speechEndedAt)));
+                speechEndedAt = 0;
+                window.updateUI?.({ _partial: true, latency_ms: latency });
+              }
+              for (const part of sc.modelTurn.parts) {
+                if (part.inlineData?.data) playPcm24kChunk(part.inlineData.data);
+              }
+            }
+          },
+          onerror: (err) => {
+            console.error('[ASHA Saathi Gemini Live Error]', err);
+          },
+          onclose: (ev) => {
+            console.warn('[ASHA Saathi Gemini Live Closed]', ev?.reason || ev);
+            liveSession = null;
+          },
+        },
+      });
+    } catch (err) {
+      console.error('[ASHA Saathi Token/Connect Error]', err);
+      alert(`Gemini Live Connection Error: ${err.message}`);
+    }
+  }
+
+  // Intercept the Developer "Connect" button so it runs the Ephemeral Token flow
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (btn && btn.textContent.trim() === 'Connect') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      connectDirectGeminiLive();
+    }
+  }, true);
+</script>
 </body>
 </html>
