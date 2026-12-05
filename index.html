@@ -2266,8 +2266,13 @@ async def asha_live_ws(ws: WebSocket):
   let nextPlayTime = 0;
   let activeSources = [];
   let speechEndedAt = 0;
-  let utteranceBuffer = '';
-  let utteranceFlushTimer = null;
+  let keepAliveTimer = null;
+  let inputBuffer = '';
+  let inputFlushTimer = null;
+  let outputBuffer = '';
+
+  // 1600 samples of silence (100ms at 16kHz) encoded as base64 to prevent 1008 idle disconnects when paused
+  const SILENT_PCM_100MS_B64 = btoa(String.fromCharCode(...new Uint8Array(3200)));
 
   window.addEventListener('DOMContentLoaded', () => {
     const input = document.querySelector('input[type="text"], input:not([type])');
@@ -2327,6 +2332,26 @@ async def asha_live_ws(ws: WebSocket):
     return btoa(binary);
   }
 
+  function startKeepAliveLoop() {
+    stopKeepAliveLoop();
+    keepAliveTimer = setInterval(() => {
+      if (liveSession && isGeminiConnected && !isMicStreaming) {
+        try {
+          liveSession.sendRealtimeInput({
+            media: { data: SILENT_PCM_100MS_B64, mimeType: 'audio/pcm;rate=16000' },
+          });
+        } catch (_) {}
+      }
+    }, 1500);
+  }
+
+  function stopKeepAliveLoop() {
+    if (keepAliveTimer) {
+      clearInterval(keepAliveTimer);
+      keepAliveTimer = null;
+    }
+  }
+
   async function ensureMicPipeline() {
     if (!micStream) {
       micStream = await navigator.mediaDevices.getUserMedia({
@@ -2347,7 +2372,6 @@ async def asha_live_ws(ws: WebSocket):
         if (Math.sqrt(rms / input.length) > 0.02) speechEndedAt = performance.now();
 
         try {
-          // @google/genai@1.14.0 expects `media` (Blob) inside sendRealtimeInput
           liveSession.sendRealtimeInput({
             media: {
               data: floatTo16BitBase64(input),
@@ -2381,11 +2405,22 @@ async def asha_live_ws(ws: WebSocket):
           pill.classList.toggle('border-amber-200', !connected);
         }
       }
-      if (el.children.length === 0 && (el.textContent.includes('ADK WebSocket not connected') || el.textContent.includes('Connected · gemini-'))) {
+      if (el.children.length === 0 && (el.textContent.includes('ADK WebSocket not connected') || el.textContent.includes('Connected · gemini-') || el.textContent.includes('Gemini Live disconnected'))) {
         el.textContent = connected
           ? statusText
           : 'Local Browser STT (No API Key) – Gemini Live disconnected';
       }
+    });
+  }
+
+  function setPhoneListeningUI(listening) {
+    const label = document.getElementById('hud-state-label');
+    if (label) {
+      label.textContent = listening ? 'LISTENING (GEMINI LIVE)' : 'MIC PAUSED • TAP TO SPEAK';
+    }
+    window.updateUI?.({
+      _partial: true,
+      hud_mode: listening ? 'LISTENING' : 'READY',
     });
   }
 
@@ -2402,18 +2437,10 @@ async def asha_live_ws(ws: WebSocket):
 
     await ensureMicPipeline();
     isMicStreaming = !isMicStreaming;
-
-    const label = document.getElementById('hud-state-label');
-    if (label) {
-      label.textContent = isMicStreaming ? 'LISTENING (GEMINI LIVE)' : 'MIC PAUSED • TAP TO SPEAK';
-    }
-    window.updateUI?.({
-      _partial: true,
-      hud_mode: isMicStreaming ? 'LISTENING' : 'READY',
-    });
+    setPhoneListeningUI(isMicStreaming);
   }
 
-  async function connectDirectGeminiLive(autoStartMic = false) {
+  async function connectDirectGeminiLive(startListeningImmediately = true) {
     const input = document.querySelector('input[type="text"], input:not([type])');
     let tokenUrl = (input?.value || '/api/token').trim();
     if (!tokenUrl.startsWith('http')) {
@@ -2421,13 +2448,20 @@ async def asha_live_ws(ws: WebSocket):
     }
 
     try {
+      // Acquire mic pipeline BEFORE opening socket so audio flows the instant onopen fires
+      await ensureMicPipeline();
+      if (!playbackCtx) {
+        playbackCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      }
+      if (playbackCtx.state === 'suspended') await playbackCtx.resume();
+
       const res = await fetch(tokenUrl, { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
 
       const ai = new GoogleGenAI({
         apiKey: data.token,
-        httpOptions: { apiVersion: 'v1beta' },
+        httpOptions: { apiVersion: 'v1alpha' },
       });
 
       const modelId = data.model || 'gemini-3.8-live';
@@ -2441,16 +2475,13 @@ async def asha_live_ws(ws: WebSocket):
           systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
         },
         callbacks: {
-          onopen: async () => {
+          onopen: () => {
             isGeminiConnected = true;
-            isMicStreaming = autoStartMic;
+            isMicStreaming = startListeningImmediately;
+            startKeepAliveLoop();
             updateConnectionBadges(true, `AI Studio · ${modelId}`);
-            if (autoStartMic) {
-              await ensureMicPipeline();
-              const label = document.getElementById('hud-state-label');
-              if (label) label.textContent = 'LISTENING (GEMINI LIVE)';
-              window.updateUI?.({ _partial: true, hud_mode: 'LISTENING' });
-            }
+            setPhoneListeningUI(startListeningImmediately);
+            console.log(`[ASHA Saathi] Connected to ${modelId} (streaming=${startListeningImmediately})`);
           },
           onmessage: (msg) => {
             const sc = msg.serverContent;
@@ -2458,20 +2489,30 @@ async def asha_live_ws(ws: WebSocket):
 
             if (sc.interrupted) {
               flushAudioQueue();
+              outputBuffer = '';
               window.updateUI?.({ _partial: true, interrupted: true, hud_mode: 'INTERRUPTED' });
             }
 
             if (sc.inputTranscription?.text) {
-              utteranceBuffer = `${utteranceBuffer} ${sc.inputTranscription.text}`.trim();
-              window.updateUI?.({ _partial: true, transcript: utteranceBuffer, hud_mode: 'LISTENING' });
+              inputBuffer = `${inputBuffer} ${sc.inputTranscription.text}`.trim();
+              window.updateUI?.({ _partial: true, transcript: inputBuffer, hud_mode: 'LISTENING' });
 
-              clearTimeout(utteranceFlushTimer);
-              utteranceFlushTimer = setTimeout(() => {
-                if (utteranceBuffer) {
-                  window.processVoiceUtterance?.(utteranceBuffer);
-                  utteranceBuffer = '';
+              clearTimeout(inputFlushTimer);
+              inputFlushTimer = setTimeout(() => {
+                if (inputBuffer) {
+                  window.processVoiceUtterance?.(inputBuffer);
+                  inputBuffer = '';
                 }
               }, 900);
+            }
+
+            if (sc.outputTranscription?.text) {
+              outputBuffer = `${outputBuffer} ${sc.outputTranscription.text}`.trim();
+            }
+
+            if (sc.turnComplete && outputBuffer) {
+              console.log('[ASHA Saathi Gemini Reply]', outputBuffer);
+              outputBuffer = '';
             }
 
             if (sc.modelTurn?.parts) {
@@ -2490,6 +2531,7 @@ async def asha_live_ws(ws: WebSocket):
           },
           onclose: (ev) => {
             console.warn('[ASHA Saathi Gemini Live Closed]', ev?.code, ev?.reason);
+            stopKeepAliveLoop();
             isGeminiConnected = false;
             isMicStreaming = false;
             liveSession = null;
@@ -2504,7 +2546,6 @@ async def asha_live_ws(ws: WebSocket):
     }
   }
 
-  // Intercept BOTH the Developer "Connect" button and the phone "TAP TO SPEAK" orb
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -2512,7 +2553,7 @@ async def asha_live_ws(ws: WebSocket):
     if (btn.textContent.trim() === 'Connect') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      connectDirectGeminiLive(false);
+      connectDirectGeminiLive(true);
       return;
     }
 
