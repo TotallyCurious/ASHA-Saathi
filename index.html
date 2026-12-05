@@ -2271,7 +2271,7 @@ async def asha_live_ws(ws: WebSocket):
   let inputFlushTimer = null;
   let outputBuffer = '';
 
-  // 1600 samples of silence (100ms at 16kHz) encoded as base64 to prevent 1008 idle disconnects when paused
+  // 100ms silent 16kHz PCM frame to keep session alive while paused
   const SILENT_PCM_100MS_B64 = btoa(String.fromCharCode(...new Uint8Array(3200)));
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -2414,10 +2414,19 @@ async def asha_live_ws(ws: WebSocket):
   }
 
   function setPhoneListeningUI(listening) {
-    const label = document.getElementById('hud-state-label');
-    if (label) {
-      label.textContent = listening ? 'LISTENING (GEMINI LIVE)' : 'MIC PAUSED • TAP TO SPEAK';
-    }
+    // Stop any local browser TTS from overlapping Gemini Live
+    try { window.speechSynthesis?.cancel(); } catch (_) {}
+
+    const badgeText = listening ? 'LISTENING • GEMINI LIVE' : 'PAUSED • TAP TO SPEAK';
+    document.querySelectorAll('span, div').forEach((el) => {
+      if (
+        el.children.length === 0 &&
+        /TAP TO SPEAK|LISTENING|MIC PAUSED|PAUSED • TAP|READY/i.test(el.textContent)
+      ) {
+        el.textContent = badgeText;
+      }
+    });
+
     window.updateUI?.({
       _partial: true,
       hud_mode: listening ? 'LISTENING' : 'READY',
@@ -2438,6 +2447,7 @@ async def asha_live_ws(ws: WebSocket):
     await ensureMicPipeline();
     isMicStreaming = !isMicStreaming;
     setPhoneListeningUI(isMicStreaming);
+    console.log(`[ASHA Saathi] Gemini Live mic streaming: ${isMicStreaming}`);
   }
 
   async function connectDirectGeminiLive(startListeningImmediately = true) {
@@ -2448,7 +2458,6 @@ async def asha_live_ws(ws: WebSocket):
     }
 
     try {
-      // Acquire mic pipeline BEFORE opening socket so audio flows the instant onopen fires
       await ensureMicPipeline();
       if (!playbackCtx) {
         playbackCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
@@ -2495,7 +2504,16 @@ async def asha_live_ws(ws: WebSocket):
 
             if (sc.inputTranscription?.text) {
               inputBuffer = `${inputBuffer} ${sc.inputTranscription.text}`.trim();
-              window.updateUI?.({ _partial: true, transcript: inputBuffer, hud_mode: 'LISTENING' });
+              window.updateUI?.({
+                _partial: true,
+                transcript: {
+                  speaker: 'ASHA WORKER • GEMINI LIVE',
+                  tag: 'HI-EN • LIVE',
+                  mode: 'listening',
+                  text: `"${inputBuffer}"`,
+                },
+                hud_mode: 'LISTENING',
+              });
 
               clearTimeout(inputFlushTimer);
               inputFlushTimer = setTimeout(() => {
@@ -2503,15 +2521,24 @@ async def asha_live_ws(ws: WebSocket):
                   window.processVoiceUtterance?.(inputBuffer);
                   inputBuffer = '';
                 }
-              }, 900);
+              }, 850);
             }
 
             if (sc.outputTranscription?.text) {
               outputBuffer = `${outputBuffer} ${sc.outputTranscription.text}`.trim();
+              window.updateUI?.({
+                _partial: true,
+                transcript: {
+                  speaker: 'ASHA SAATHI • GEMINI 3.8 LIVE',
+                  tag: 'NATIVE AUDIO',
+                  mode: 'speaking',
+                  text: `"${outputBuffer}"`,
+                },
+              });
             }
 
-            if (sc.turnComplete && outputBuffer) {
-              console.log('[ASHA Saathi Gemini Reply]', outputBuffer);
+            if (sc.turnComplete) {
+              if (outputBuffer) console.log('[ASHA Saathi Reply]', outputBuffer);
               outputBuffer = '';
             }
 
@@ -2546,6 +2573,15 @@ async def asha_live_ws(ws: WebSocket):
     }
   }
 
+  // Detect the circular voice orb button reliably by geometry (>= 64px circle) or ID/text
+  function isPhoneVoiceOrb(btn) {
+    if (!btn) return false;
+    const rect = btn.getBoundingClientRect();
+    const isLargeCircle = rect.width >= 64 && Math.abs(rect.width - rect.height) < 12;
+    const idAndLabel = `${btn.id} ${btn.getAttribute('aria-label') || ''} ${btn.textContent}`.toLowerCase();
+    return isLargeCircle || idAndLabel.includes('orb') || idAndLabel.includes('tap to speak');
+  }
+
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -2557,13 +2593,7 @@ async def asha_live_ws(ws: WebSocket):
       return;
     }
 
-    const isOrbBtn =
-      btn.id === 'hud-voice-orb-btn' ||
-      btn.textContent.includes('TAP TO SPEAK') ||
-      btn.textContent.includes('LISTENING') ||
-      btn.textContent.includes('MIC PAUSED');
-
-    if (isOrbBtn) {
+    if (isPhoneVoiceOrb(btn)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       toggleGeminiMic();
